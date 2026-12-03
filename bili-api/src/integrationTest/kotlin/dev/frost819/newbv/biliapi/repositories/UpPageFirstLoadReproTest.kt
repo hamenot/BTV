@@ -48,8 +48,10 @@ class UpPageFirstLoadReproTest {
             repeat(3) { attempt ->
                 try {
                     val response = BiliHttpApi.getWebUserSpaceVideos(mid = 2)
-                    println("attempt #$attempt -> code=${response.code}, message=${response.message}, " +
-                        "vlist=${response.data?.list?.vlist?.size}")
+                    println(
+                        "attempt #$attempt -> code=${response.code}, message=${response.message}, " +
+                            "vlist=${response.data?.list?.vlist?.size}",
+                    )
                 } catch (e: Exception) {
                     println("attempt #$attempt -> EXCEPTION: ${e::class.simpleName}: ${e.message}")
                 }

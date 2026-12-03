@@ -36,31 +36,31 @@ class VideoDetailRepository(
         when (preferApiType) {
             ApiType.Web -> {
                 withContext(Dispatchers.IO) {
-                val videoDetailWithoutUserActions =
-                    async {
-                        // wbi view/detail 无需登录，但未登录时可能返回不完整数据/风控
-                        // （接口文档：retry 后可成功）。未登录场景首请求失败是常态，
-                        // 带间隔重试 3 次，全部失败才抛出。
-                        var detail: dev.frost819.newbv.biliapi.http.entity.video.VideoDetail? = null
-                        var lastError: Throwable? = null
-                        repeat(3) {
-                            if (detail != null) return@repeat
-                            runCatching {
-                                BiliHttpApi
-                                    .getVideoDetail(
-                                        av = aid,
-                                        bv = bvid.ifEmpty { null },
-                                    ).getResponseData()
-                            }.onSuccess { detail = it }
-                                .onFailure { if (it !is CancellationException) lastError = it }
-                            if (detail == null) delay(400)
+                    val videoDetailWithoutUserActions =
+                        async {
+                            // wbi view/detail 无需登录，但未登录时可能返回不完整数据/风控
+                            // （接口文档：retry 后可成功）。未登录场景首请求失败是常态，
+                            // 带间隔重试 3 次，全部失败才抛出。
+                            var detail: dev.frost819.newbv.biliapi.http.entity.video.VideoDetail? = null
+                            var lastError: Throwable? = null
+                            repeat(3) {
+                                if (detail != null) return@repeat
+                                runCatching {
+                                    BiliHttpApi
+                                        .getVideoDetail(
+                                            av = aid,
+                                            bv = bvid.ifEmpty { null },
+                                        ).getResponseData()
+                                }.onSuccess { detail = it }
+                                    .onFailure { if (it !is CancellationException) lastError = it }
+                                if (detail == null) delay(400)
+                            }
+                            val loaded = detail
+                            if (loaded == null) {
+                                throw (lastError ?: IllegalStateException("加载视频详情失败"))
+                            }
+                            VideoDetail.fromVideoDetail(loaded)
                         }
-                        val loaded = detail
-                        if (loaded == null) {
-                            throw (lastError ?: IllegalStateException("加载视频详情失败"))
-                        }
-                        VideoDetail.fromVideoDetail(loaded)
-                    }
 
                     // check liked, favoured, coined status...
                     val isFavoured =

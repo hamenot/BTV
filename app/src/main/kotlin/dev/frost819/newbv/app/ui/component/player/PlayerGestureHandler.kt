@@ -136,7 +136,9 @@ fun Modifier.playerGestures(
                 val elapsed = System.currentTimeMillis() - startTime
                 // 触摸屏会持续上报极小的位移事件，光靠"等不到事件"判定长按会漏掉这种情况：
                 // 事件一直来、阈值已过，这里在每次事件循环里补一次判定。
-                if (!longPressTriggered && !longPressDisabled && !isDragging &&
+                if (!longPressTriggered &&
+                    !longPressDisabled &&
+                    !isDragging &&
                     elapsed >= longPressTimeoutMillis
                 ) {
                     longPressTriggered = true
