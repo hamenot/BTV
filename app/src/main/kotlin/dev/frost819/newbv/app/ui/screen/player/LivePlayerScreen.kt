@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import dev.frost819.newbv.app.ui.component.player.LivePlayerController
+import dev.frost819.newbv.app.ui.component.player.rememberMinuteClock
 import dev.frost819.newbv.app.ui.component.rememberDoublePressExit
 import dev.frost819.newbv.app.viewmodel.live.LivePlayerState
 import dev.frost819.newbv.app.viewmodel.live.LivePlayerViewModel
@@ -49,6 +50,9 @@ fun LivePlayerScreen(
     val danmakuPlayer = danmakuViewModel.danmakuPlayer
 
     val danmakuEnabled = danmakuState.enabledTypes.isNotEmpty()
+    // 顶栏时钟与右上角「常显时间」共用同一个值：整分刷新一次，
+    // 原来只在组合时读一次系统时间，顶栏时钟会停在进入页面的那一刻。
+    val clock = rememberMinuteClock()
 
     // 双击退出：TV 遥控器（Controller onBack）和非 TV（BackHandler）共用同一计时器。
     // pop 前先清空视频画面：SurfaceView 的最后一帧不受页面淡出影响，不清会残留残影。
@@ -94,7 +98,7 @@ fun LivePlayerScreen(
         title = uiState.title,
         areaName = uiState.areaName,
         onlineCount = uiState.onlineCount,
-        clock = getClock(),
+        clock = clock,
         danmakuEnabled = danmakuEnabled,
         danmakuState = danmakuState,
         availableQualities = uiState.availableQualities,
@@ -133,12 +137,4 @@ fun LivePlayerScreen(
             )
         }
     }
-}
-
-/**
- * 获取当前时钟（小时，分钟）。
- */
-private fun getClock(): Pair<Int, Int> {
-    val calendar = java.util.Calendar.getInstance()
-    return calendar.get(java.util.Calendar.HOUR_OF_DAY) to calendar.get(java.util.Calendar.MINUTE)
 }

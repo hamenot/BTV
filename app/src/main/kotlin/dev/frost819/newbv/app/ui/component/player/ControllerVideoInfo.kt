@@ -181,6 +181,8 @@ internal object PlayerControlsDefaults {
  * @param seekerState 进度条状态
  * @param title 视频标题
  * @param clock 时钟（hour, minute）
+ * @param showClock 是否显示顶栏时钟。播放器开启了「常显时间」时由右上角的常显时钟统一显示，
+ *   这里传 false 避免同一个时间出现两遍。
  * @param onlineWatching 同时观看人数文案（空串时不显示）
  * @param videoShot 缩略图数据（为 null 时不显示预览）
  * @param videoShotCache 缩略图缓存
@@ -209,6 +211,7 @@ fun ControllerVideoInfo(
     seekerState: State<SeekerState>,
     title: String,
     clock: Pair<Int, Int>,
+    showClock: Boolean = true,
     onlineWatching: String,
     sponsorSegments: List<SponsorBlockSegment> = emptyList(),
     videoShot: VideoShot?,
@@ -273,6 +276,7 @@ fun ControllerVideoInfo(
             ControllerVideoInfoTop(
                 title = title,
                 clock = clock,
+                showClock = showClock,
                 onlineWatching = onlineWatching,
             )
         }
@@ -330,6 +334,7 @@ fun ControllerVideoInfoTop(
     modifier: Modifier = Modifier,
     title: String,
     clock: Pair<Int, Int>,
+    showClock: Boolean = true,
     onlineWatching: String,
 ) {
     Row(
@@ -369,10 +374,12 @@ fun ControllerVideoInfoTop(
                 )
             }
         }
-        Clock(
-            modifier = Modifier.padding(start = 24.dp, top = 4.dp),
-            clock = clock,
-        )
+        if (showClock) {
+            Clock(
+                modifier = Modifier.padding(start = 24.dp, top = 4.dp),
+                clock = clock,
+            )
+        }
     }
 }
 

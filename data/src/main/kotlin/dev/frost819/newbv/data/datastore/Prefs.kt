@@ -446,6 +446,9 @@ object Prefs {
     /** 显示常显进度条。 */
     var showPersistentSeek by pref(PrefKeys.showPersistentSeek, false)
 
+    /** 播放界面右上角常显时间（浅色）。 */
+    var showPlayerClock by pref(PrefKeys.showPlayerClock, false)
+
     /** 显示播放器调试信息。 */
     var showPlayerDebugInfo by pref(PrefKeys.showPlayerDebugInfo, false)
 

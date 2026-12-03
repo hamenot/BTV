@@ -68,7 +68,7 @@ import kotlin.math.roundToInt
 /**
  * 界面设置页。
  *
- * 启动页/首页 Tab/个人页 Tab/显示视频详情/常显进度条/Density/主题模式。
+ * 启动页/首页 Tab/个人页 Tab/显示视频详情/常显进度条/常显时间/Density/主题模式。
  */
 @Composable
 fun UISetting(modifier: Modifier = Modifier) {
@@ -84,6 +84,7 @@ fun UISetting(modifier: Modifier = Modifier) {
     var accentArgb by remember { mutableStateOf(Prefs.accentColor) }
 
     var showVideoInfo by remember { mutableStateOf(Prefs.showVideoInfo) }
+    var showPlayerClock by remember { mutableStateOf(Prefs.showPlayerClock) }
     // 常显进度条订阅偏好 Flow：播放器快捷键改了偏好后回到设置页，开关显示的是真实值。
     val showPersistentSeek by Prefs.showPersistentSeekFlow.collectAsState()
     var selectedLeftNavItem by remember { mutableStateOf(Prefs.homeLeftNavItem) }
@@ -155,6 +156,17 @@ fun UISetting(modifier: Modifier = Modifier) {
                         checked = showPersistentSeek,
                         onCheckedChange = {
                             Prefs.showPersistentSeek = it
+                        },
+                    )
+                }
+                item {
+                    SettingSwitchListItem(
+                        title = "常显时间",
+                        supportText = "播放界面右上角常显当前时间（浅色）",
+                        checked = showPlayerClock,
+                        onCheckedChange = {
+                            showPlayerClock = it
+                            Prefs.showPlayerClock = it
                         },
                     )
                 }

@@ -312,12 +312,17 @@ fun LivePlayerController(
                 modifier = Modifier.align(Alignment.Center),
             )
 
+            // 常显时间开关：顶栏时钟与右上角常显时钟共用这个值，避免同一个时间画两遍
+            val showPlayerClock = Prefs.showPlayerClock
+
             LiveControllerInfo(
                 show = showInfoController && !showMenuController,
                 title = title,
                 areaName = areaName,
                 onlineCount = onlineCount,
                 clock = clock,
+                // 常显时间打开时由 PlayerClockOverlay 统一显示，顶栏不再重复一遍
+                showClock = !showPlayerClock,
                 isPlaying = isPlaying,
                 danmakuEnabled = danmakuEnabled,
                 onPlayPause = { onPlayPause() },
@@ -328,6 +333,13 @@ fun LivePlayerController(
                     showMenuController = true
                 },
             )
+
+            // 常显时间：控制条收起后依然显示在右上角。
+            // 排在 LiveControllerInfo 之后是为了盖住顶栏那层渐变遮罩——否则控制条
+            // 一出现时钟就被压暗一次，看起来像是"忽明忽暗"。
+            if (showPlayerClock) {
+                PlayerClockOverlay(clock = clock)
+            }
 
             LiveMenuController(
                 show = showMenuController,

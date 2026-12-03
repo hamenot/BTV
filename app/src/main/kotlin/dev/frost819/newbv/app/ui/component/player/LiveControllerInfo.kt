@@ -59,6 +59,8 @@ import kotlinx.coroutines.delay
  * @param areaName 分区名
  * @param onlineCount 人气值
  * @param clock 时钟（hour, minute）
+ * @param showClock 是否显示顶栏时钟。播放器开启了「常显时间」时由右上角的常显时钟统一显示，
+ *   这里传 false 避免同一个时间出现两遍。
  * @param isPlaying 是否正在播放
  * @param danmakuEnabled 弹幕是否开启
  * @param onPlayPause 播放/暂停回调
@@ -74,6 +76,7 @@ fun LiveControllerInfo(
     areaName: String,
     onlineCount: String,
     clock: Pair<Int, Int>,
+    showClock: Boolean = true,
     isPlaying: Boolean,
     danmakuEnabled: Boolean,
     onPlayPause: () -> Unit,
@@ -124,6 +127,7 @@ fun LiveControllerInfo(
                 areaName = areaName,
                 onlineCount = onlineCount,
                 clock = clock,
+                showClock = showClock,
             )
         }
 
@@ -163,6 +167,7 @@ private fun LiveControllerInfoTop(
     areaName: String,
     onlineCount: String,
     clock: Pair<Int, Int>,
+    showClock: Boolean = true,
 ) {
     val meta =
         listOfNotNull(
@@ -207,12 +212,14 @@ private fun LiveControllerInfoTop(
                 )
             }
         }
-        Text(
-            modifier = Modifier.padding(start = 24.dp, top = 4.dp),
-            text = "${clock.first.pad2()}:${clock.second.pad2()}",
-            style = MaterialTheme.typography.titleMedium,
-            color = PlayerControlsDefaults.SecondaryContent,
-        )
+        if (showClock) {
+            Text(
+                modifier = Modifier.padding(start = 24.dp, top = 4.dp),
+                text = "${clock.first.pad2()}:${clock.second.pad2()}",
+                style = MaterialTheme.typography.titleMedium,
+                color = PlayerControlsDefaults.SecondaryContent,
+            )
+        }
     }
 }
 

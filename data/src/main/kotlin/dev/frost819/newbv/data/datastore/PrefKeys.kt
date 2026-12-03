@@ -85,6 +85,10 @@ internal object PrefKeys {
     val defaultPlaySpeed = intPreferencesKey("dps")
     val showVideoInfo = booleanPreferencesKey("show_video_info")
     val showPersistentSeek = booleanPreferencesKey("show_persistent_seek")
+
+    /** 播放界面右上角常显时间。 */
+    val showPlayerClock = booleanPreferencesKey("show_player_clock")
+
     val showPlayerDebugInfo = booleanPreferencesKey("show_player_debug_info")
 
     // ===== 应用界面 =====
