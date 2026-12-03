@@ -72,6 +72,7 @@ import dev.frost819.newbv.biliapi.http.entity.video.VideoDetail
 import dev.frost819.newbv.biliapi.http.entity.video.VideoInfo
 import dev.frost819.newbv.biliapi.http.entity.video.VideoMoreInfo
 import dev.frost819.newbv.biliapi.http.entity.video.VideoShot
+import dev.frost819.newbv.biliapi.http.entity.video.VideoSubtitleInfo
 import dev.frost819.newbv.biliapi.http.entity.web.NavResponseData
 import dev.frost819.newbv.biliapi.http.plugins.BiliUserAgent
 import dev.frost819.newbv.biliapi.http.util.BiliAppConf
@@ -1053,6 +1054,29 @@ object BiliHttpApi {
         avid: Long,
         cid: Long,
     ): BiliResponse<VideoMoreInfo> =
+        client
+            .get("/x/player/wbi/v2") {
+                parameter("aid", avid)
+                parameter("cid", cid)
+            }.body()
+
+    /**
+     * 获取视频 [avid] 的 [cid] 的字幕列表（含 AI 字幕）。
+     *
+     * 与网页播放器同源：同一个 `/x/player/wbi/v2`，但只解析字幕相关字段，
+     * 避免播放进度、弹幕蒙版等无关字段变化连带把字幕列表打空。
+     *
+     * 鉴权：Web Cookie（SESSDATA）。B 站 AI 字幕（`ai-zh` / `ai-en` …）只在登录态下发，
+     * 匿名请求返回空列表并把 [VideoSubtitleInfo.needLoginSubtitle] 置为 true。
+     *
+     * @param avid 稿件 avid
+     * @param cid 视频 CID
+     * @return 字幕信息；未登录且字幕被隐藏时 `data.subtitles` 为空
+     */
+    suspend fun getVideoSubtitleInfo(
+        avid: Long,
+        cid: Long,
+    ): BiliResponse<VideoSubtitleInfo> =
         client
             .get("/x/player/wbi/v2") {
                 parameter("aid", avid)

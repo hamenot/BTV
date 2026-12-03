@@ -2,6 +2,7 @@ package dev.frost819.newbv.biliapi.entity.video
 
 import bilibili.community.service.dm.v1.subtitleItem
 import com.google.common.truth.Truth.assertThat
+import dev.frost819.newbv.biliapi.http.entity.video.VideoSubtitleInfo
 import org.junit.jupiter.api.Test
 import bilibili.community.service.dm.v1.SubtitleAiStatus as GrpcSubtitleAiStatus
 import bilibili.community.service.dm.v1.SubtitleAiType as GrpcSubtitleAiType
@@ -181,4 +182,100 @@ class SubtitleEntityTest {
         assertThat(subtitle.aiType).isEqualTo(SubtitleAiType.Normal)
         assertThat(subtitle.aiStatus).isEqualTo(SubtitleAiStatus.None)
     }
+
+    // ------------------------------------------------------------------
+    // Subtitle.fromSubtitleItem(VideoSubtitleInfo.SubtitleItem)
+    // ------------------------------------------------------------------
+
+    @Test
+    fun `fromSubtitleItem web prefers idStr to restore int64 precision`() {
+        val item =
+            VideoSubtitleInfo.SubtitleItem(
+                id = 1929893582731638000L,
+                idStr = "1929893582731638016",
+                lan = "ai-zh",
+                lanDoc = "中文",
+                subtitleUrl = "//aisubtitle.hdslb.com/bfs/ai_subtitle/prod/zh.json",
+                type = 1,
+                aiStatus = 2,
+            )
+
+        val subtitle = Subtitle.fromSubtitleItem(item)
+
+        assertThat(subtitle.id).isEqualTo(1929893582731638016L)
+        assertThat(subtitle.type).isEqualTo(SubtitleType.AI)
+        assertThat(subtitle.aiStatus).isEqualTo(SubtitleAiStatus.Assist)
+    }
+
+    @Test
+    fun `fromSubtitleItem web normalizes protocol relative subtitle url`() {
+        val item =
+            VideoSubtitleInfo.SubtitleItem(
+                lan = "ai-zh",
+                subtitleUrl = "//aisubtitle.hdslb.com/bfs/ai_subtitle/prod/zh.json",
+                type = 1,
+            )
+
+        val subtitle = Subtitle.fromSubtitleItem(item)
+
+        assertThat(subtitle.url).isEqualTo("https://aisubtitle.hdslb.com/bfs/ai_subtitle/prod/zh.json")
+    }
+
+    @Test
+    fun `fromSubtitleItem web falls back to subtitle_url_v2 when v1 is blank`() {
+        val item =
+            VideoSubtitleInfo.SubtitleItem(
+                lan = "ai-zh",
+                subtitleUrlV2 = "//subtitle.bilibili.com/abc",
+                type = 1,
+            )
+
+        val subtitle = Subtitle.fromSubtitleItem(item)
+
+        assertThat(subtitle.url).isEqualTo("https://subtitle.bilibili.com/abc")
+    }
+
+    // ------------------------------------------------------------------
+    // displayName
+    // ------------------------------------------------------------------
+
+    @Test
+    fun `displayName keeps human subtitle label`() {
+        val subtitle = domainSubtitle(type = SubtitleType.CC, langDoc = "中文（简体）")
+
+        assertThat(subtitle.displayName).isEqualTo("中文（简体）")
+    }
+
+    @Test
+    fun `displayName marks ai subtitle`() {
+        val subtitle = domainSubtitle(type = SubtitleType.AI, langDoc = "中文")
+
+        assertThat(subtitle.displayName).isEqualTo("中文 (AI)")
+    }
+
+    @Test
+    fun `displayName marks ai translated subtitle`() {
+        val subtitle =
+            domainSubtitle(
+                type = SubtitleType.AI,
+                aiType = SubtitleAiType.Translate,
+                langDoc = "English",
+            )
+
+        assertThat(subtitle.displayName).isEqualTo("English (AI 翻译)")
+    }
+
+    private fun domainSubtitle(
+        type: SubtitleType = SubtitleType.CC,
+        aiType: SubtitleAiType = SubtitleAiType.Normal,
+        langDoc: String = "",
+    ) = Subtitle(
+        id = 1L,
+        lang = "zh-Hans",
+        langDoc = langDoc,
+        url = "",
+        type = type,
+        aiType = aiType,
+        aiStatus = SubtitleAiStatus.None,
+    )
 }

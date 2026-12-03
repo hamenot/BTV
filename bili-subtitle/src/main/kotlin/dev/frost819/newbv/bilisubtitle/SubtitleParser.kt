@@ -14,6 +14,9 @@ object SubtitleParser {
                 Json.decodeFromString<BiliSubtitle>(bcc)
             }.getOrNull()
         bccResult?.body?.forEach { bccItem ->
+            // AI 字幕（aisubtitle）实测会下发 content 为空串的条目，
+            // 这类条目只会在画面上留一行空白，直接跳过
+            if (bccItem.content.isBlank()) return@forEach
             result.add(
                 SubtitleItem(
                     from = Timestamp.fromBccString(bccItem.from),

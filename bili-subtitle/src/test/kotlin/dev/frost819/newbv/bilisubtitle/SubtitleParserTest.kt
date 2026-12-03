@@ -67,6 +67,25 @@ class SubtitleParserTest {
     }
 
     @Test
+    fun `parse bcc skips blank content from ai subtitle`() {
+        // AI 字幕实测会夹带 content 为空串的条目（BiliSail 2026 样本第 51 条）
+        val bccJson =
+            """
+            {"body": [
+                {"from": 153.03, "to": 153.43, "content": ""},
+                {"from": 154.0, "to": 155.2, "content": "真正的内容"},
+                {"from": 155.2, "to": 156.0, "content": "   "}
+            ]}
+            """.trimIndent()
+
+        val result = SubtitleParser.fromBccString(bccJson)
+
+        assertThat(result).hasSize(1)
+        assertThat(result[0].content).isEqualTo("真正的内容")
+        assertThat(result[0].from.totalMills).isEqualTo(154000)
+    }
+
+    @Test
     fun `parse bcc with invalid json returns empty list`() {
         val result = SubtitleParser.fromBccString("not valid json")
 

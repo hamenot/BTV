@@ -2,6 +2,7 @@ package dev.frost819.newbv.biliapi.repositories
 
 import com.google.common.truth.Truth.assertThat
 import dev.frost819.newbv.biliapi.entity.ApiType
+import dev.frost819.newbv.biliapi.entity.SubtitleLoginRequiredException
 import dev.frost819.newbv.biliapi.entity.video.HeartbeatVideoType
 import dev.frost819.newbv.biliapi.http.BiliHttpApi
 import dev.frost819.newbv.biliapi.http.entity.BiliResponse
@@ -18,6 +19,7 @@ import dev.frost819.newbv.biliapi.http.entity.video.SegmentBase
 import dev.frost819.newbv.biliapi.http.entity.video.SupportFormat
 import dev.frost819.newbv.biliapi.http.entity.video.VideoMoreInfo
 import dev.frost819.newbv.biliapi.http.entity.video.VideoShot
+import dev.frost819.newbv.biliapi.http.entity.video.VideoSubtitleInfo
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockkObject
@@ -278,11 +280,10 @@ class VideoPlayRepositoryUnitTest {
     // ------------------------------------------------------------------
 
     @Test
-    fun `getSubtitle Web maps subtitle items`() =
+    fun `getSubtitle Web maps CC and AI subtitle items`() =
         runTest {
-            val videoMoreInfo = fakeVideoMoreInfoWithSubtitles()
-            coEvery { BiliHttpApi.getVideoMoreInfo(any(), any()) } returns
-                BiliResponse(code = 0, message = "", data = videoMoreInfo)
+            coEvery { BiliHttpApi.getVideoSubtitleInfo(any(), any()) } returns
+                BiliResponse(code = 0, message = "", data = fakeSubtitleInfoWithCcAndAi())
 
             val result = repository.getSubtitle(aid = AID, cid = CID, preferApiType = ApiType.Web)
 
@@ -292,13 +293,14 @@ class VideoPlayRepositoryUnitTest {
             assertThat(result[0].type).isEqualTo(dev.frost819.newbv.biliapi.entity.video.SubtitleType.CC)
             assertThat(result[1].lang).isEqualTo("ai-zh")
             assertThat(result[1].type).isEqualTo(dev.frost819.newbv.biliapi.entity.video.SubtitleType.AI)
+            assertThat(result[1].displayName).isEqualTo("中文 (AI)")
         }
 
     @Test
     fun `getSubtitle Web returns empty list when subtitle is null`() =
         runTest {
-            coEvery { BiliHttpApi.getVideoMoreInfo(any(), any()) } returns
-                BiliResponse(code = 0, message = "", data = fakeVideoMoreInfoNoSubtitle())
+            coEvery { BiliHttpApi.getVideoSubtitleInfo(any(), any()) } returns
+                BiliResponse(code = 0, message = "", data = VideoSubtitleInfo())
 
             val result = repository.getSubtitle(aid = AID, cid = CID, preferApiType = ApiType.Web)
 
@@ -308,18 +310,47 @@ class VideoPlayRepositoryUnitTest {
     @Test
     fun `getSubtitle Web returns empty list when subtitles list is empty`() =
         runTest {
-            val videoMoreInfo =
-                fakeVideoMoreInfoNoSubtitle().copy(
-                    subtitle =
-                        VideoMoreInfo.Subtitle(
-                            allowSubmit = false,
-                            lan = "",
-                            lanDoc = "",
-                            subtitles = emptyList(),
+            coEvery { BiliHttpApi.getVideoSubtitleInfo(any(), any()) } returns
+                BiliResponse(
+                    code = 0,
+                    message = "",
+                    data = VideoSubtitleInfo(subtitle = VideoSubtitleInfo.SubtitleInfo(subtitles = emptyList())),
+                )
+
+            val result = repository.getSubtitle(aid = AID, cid = CID, preferApiType = ApiType.Web)
+
+            assertThat(result).isEmpty()
+        }
+
+    @Test
+    fun `getSubtitle Web throws login required when ai subtitle is hidden`() =
+        runTest {
+            coEvery { BiliHttpApi.getVideoSubtitleInfo(any(), any()) } returns
+                BiliResponse(code = 0, message = "", data = VideoSubtitleInfo(needLoginSubtitle = true))
+
+            assertThrows<SubtitleLoginRequiredException> {
+                repository.getSubtitle(aid = AID, cid = CID, preferApiType = ApiType.Web)
+            }
+        }
+
+    @Test
+    fun `getSubtitle Web drops tracks without playable url`() =
+        runTest {
+            coEvery { BiliHttpApi.getVideoSubtitleInfo(any(), any()) } returns
+                BiliResponse(
+                    code = 0,
+                    message = "",
+                    data =
+                        VideoSubtitleInfo(
+                            subtitle =
+                                VideoSubtitleInfo.SubtitleInfo(
+                                    subtitles =
+                                        listOf(
+                                            subtitleInfoItem(id = 1L, lan = "ai-zh", url = ""),
+                                        ),
+                                ),
                         ),
                 )
-            coEvery { BiliHttpApi.getVideoMoreInfo(any(), any()) } returns
-                BiliResponse(code = 0, message = "", data = videoMoreInfo)
 
             val result = repository.getSubtitle(aid = AID, cid = CID, preferApiType = ApiType.Web)
 
@@ -333,9 +364,24 @@ class VideoPlayRepositoryUnitTest {
     @Test
     fun `getSubtitle App returns empty list when danmakuStub is null`() =
         runTest {
+            coEvery { BiliHttpApi.getVideoSubtitleInfo(any(), any()) } returns
+                BiliResponse(code = 0, message = "", data = VideoSubtitleInfo())
+
             val result = repository.getSubtitle(aid = AID, cid = CID, preferApiType = ApiType.App)
 
             assertThat(result).isEmpty()
+        }
+
+    @Test
+    fun `getSubtitle App uses web subtitle list when grpc is unavailable`() =
+        runTest {
+            coEvery { BiliHttpApi.getVideoSubtitleInfo(any(), any()) } returns
+                BiliResponse(code = 0, message = "", data = fakeSubtitleInfoWithCcAndAi())
+
+            val result = repository.getSubtitle(aid = AID, cid = CID, preferApiType = ApiType.App)
+
+            assertThat(result).hasSize(2)
+            assertThat(result[1].type).isEqualTo(dev.frost819.newbv.biliapi.entity.video.SubtitleType.AI)
         }
 
     // ------------------------------------------------------------------
@@ -1011,39 +1057,51 @@ class VideoPlayRepositoryUnitTest {
         )
     }
 
-    private fun fakeVideoMoreInfoWithSubtitles(): VideoMoreInfo =
-        fakeVideoMoreInfoNoSubtitle().copy(
+    /** 一条人工字幕 + 一条 AI 字幕，模拟网页播放器现在的混排下发。 */
+    private fun fakeSubtitleInfoWithCcAndAi(): VideoSubtitleInfo =
+        VideoSubtitleInfo(
+            needLoginSubtitle = false,
             subtitle =
-                VideoMoreInfo.Subtitle(
-                    allowSubmit = false,
-                    lan = "",
-                    lanDoc = "",
+                VideoSubtitleInfo.SubtitleInfo(
                     subtitles =
                         listOf(
-                            VideoMoreInfo.SubtitleItem(
+                            subtitleInfoItem(
                                 id = 1L,
                                 lan = "zh-Hans",
-                                lanDoc = "中文（简体）",
-                                isLock = false,
-                                subtitleUrl = "https://subtitle.example.com/zh-Hans.json",
-                                type = 0,
-                                idStr = "1",
-                                aiType = 0,
-                                aiStatus = 0,
+                                langDoc = "中文（简体）",
+                                url = "https://subtitle.example.com/zh-Hans.json",
                             ),
-                            VideoMoreInfo.SubtitleItem(
+                            subtitleInfoItem(
                                 id = 2L,
                                 lan = "ai-zh",
-                                lanDoc = "AI中文",
-                                isLock = false,
-                                subtitleUrl = "https://subtitle.example.com/ai-zh.json",
+                                langDoc = "中文",
+                                url = "//aisubtitle.hdslb.com/bfs/ai_subtitle/prod/ai-zh.json",
                                 type = 1,
-                                idStr = "2",
-                                aiType = 1,
-                                aiStatus = 1,
+                                aiType = 0,
+                                aiStatus = 2,
                             ),
                         ),
                 ),
+        )
+
+    private fun subtitleInfoItem(
+        id: Long,
+        lan: String,
+        langDoc: String = lan,
+        url: String,
+        type: Int = 0,
+        aiType: Int = 0,
+        aiStatus: Int = 0,
+    ): VideoSubtitleInfo.SubtitleItem =
+        VideoSubtitleInfo.SubtitleItem(
+            id = id,
+            idStr = id.toString(),
+            lan = lan,
+            lanDoc = langDoc,
+            subtitleUrl = url,
+            type = type,
+            aiType = aiType,
+            aiStatus = aiStatus,
         )
 
     private fun fakeVideoMoreInfoNoSubtitle(): VideoMoreInfo =

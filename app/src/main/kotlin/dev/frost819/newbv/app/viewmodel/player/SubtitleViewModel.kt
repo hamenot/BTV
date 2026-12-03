@@ -6,6 +6,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.frost819.newbv.app.ui.action.player.SubtitleSettingAction
 import dev.frost819.newbv.app.ui.state.player.SubtitleState
 import dev.frost819.newbv.biliapi.entity.ApiType
+import dev.frost819.newbv.biliapi.entity.SubtitleLoginRequiredException
 import dev.frost819.newbv.biliapi.entity.video.Subtitle
 import dev.frost819.newbv.biliapi.repositories.VideoPlayRepository
 import dev.frost819.newbv.bilisubtitle.SubtitleParser
@@ -77,7 +78,14 @@ class SubtitleViewModel
                     _subtitleList.update { list }
                     logger.info { "Update subtitle size: ${list.size}" }
                 }.onFailure { e ->
-                    logger.warn { "Update subtitle failed: $e" }
+                    if (e is SubtitleLoginRequiredException) {
+                        // 未登录时 B 站不下发字幕（AI 字幕尤其如此），要能一眼看出来
+                        logger.warn {
+                            "AI 字幕需要登录后才下发 [aid=$aid, cid=$cid]，请在设置中登录账号"
+                        }
+                    } else {
+                        logger.warn { "Update subtitle failed: $e" }
+                    }
                 }
             }
         }
@@ -111,6 +119,12 @@ class SubtitleViewModel
                     logger.info { "Subtitle url: ${subtitle.url}" }
                     val responseText = httpClient.get(subtitle.url).bodyAsText()
                     val data = SubtitleParser.fromBccString(responseText)
+                    if (data.isEmpty()) {
+                        // 轨道存在但正文为空：区分"限流降级"与"解析失败"的唯一线索
+                        logger.warn {
+                            "Subtitle body is empty [id=$id, lang=${subtitle.lang}, url=${subtitle.url}]"
+                        }
+                    }
                     _subtitleId.update { id }
                     _subtitleData.update { data }
                 }.onFailure { e ->

@@ -10,6 +10,7 @@ import bilibili.playershared.videoVod
 import dev.frost819.newbv.biliapi.entity.ApiType
 import dev.frost819.newbv.biliapi.entity.CodeType
 import dev.frost819.newbv.biliapi.entity.PlayData
+import dev.frost819.newbv.biliapi.entity.SubtitleLoginRequiredException
 import dev.frost819.newbv.biliapi.entity.danmaku.DanmakuMask
 import dev.frost819.newbv.biliapi.entity.danmaku.DanmakuMaskType
 import dev.frost819.newbv.biliapi.entity.danmaku.DanmakuMeta
@@ -209,43 +210,103 @@ class VideoPlayRepository(
         }
     }
 
+    /**
+     * 获取字幕列表（含 AI 字幕）。
+     *
+     * 数据源取舍：AI 字幕（`ai-zh` / `ai-en` …）与人工字幕混排在网页播放器的
+     * `/x/player/wbi/v2` 响应里，且必须带登录 Cookie 才下发；App gRPC `DM.DmView`
+     * 在部分场景只回人工字幕。两条链路不一致时以字面"能看见"的网页播放器为准，
+     * 因此固定先走 Web，App 模式仅在 Web 失败或为空时回退 gRPC。
+     *
+     * 与 [getDanmakuMeta] 同样的取舍：宁可多一次请求，也要和网页端看到一致的列表。
+     *
+     * @param aid 稿件 avid
+     * @param cid 视频 CID
+     * @param preferApiType 接口类型，仅决定失败时的兜底顺序
+     * @return 字幕轨道列表，可能为空（视频确实没有字幕）
+     * @throws SubtitleLoginRequiredException 未登录导致 AI 字幕被隐藏
+     */
     suspend fun getSubtitle(
         aid: Long,
         cid: Long,
         preferApiType: ApiType,
-    ): List<Subtitle> =
-        when (preferApiType) {
-            ApiType.Web -> {
-                val response =
-                    BiliHttpApi
-                        .getVideoMoreInfo(
-                            avid = aid,
-                            cid = cid,
-                        ).getResponseData()
-                response.subtitle
-                    ?.subtitles
-                    ?.map { Subtitle.fromSubtitleItem(it) }
-                    ?: emptyList()
-            }
+    ): List<Subtitle> {
+        val webSubtitles =
+            runCatching { getWebSubtitle(aid = aid, cid = cid) }
+                .onFailure {
+                    println("get web subtitle failed: [aid=$aid, cid=$cid, error=${it.message}]")
+                }
+        webSubtitles.getOrNull()?.takeIf { it.isNotEmpty() }?.let { return it }
 
-            ApiType.App -> {
-                val dmViewReply =
-                    runCatching {
-                        danmakuStub?.dmView(
-                            dmViewReq {
-                                pid = aid
-                                oid = cid
-                                type = 1
-                            },
-                        )
-                    }.onFailure { handleGrpcException(it) }.getOrThrow()
-                dmViewReply
-                    ?.subtitle
-                    ?.subtitlesList
-                    ?.map { Subtitle.fromSubtitleItem(it) }
-                    ?: emptyList()
-            }
+        if (preferApiType == ApiType.Web) {
+            // Web 是权威源：失败上报错，未登录上报"需要登录"，不要把两种情况混成空列表
+            return webSubtitles.getOrElse { throw it }
         }
+
+        val appSubtitles = getAppSubtitle(aid = aid, cid = cid)
+        if (appSubtitles.isNotEmpty()) return appSubtitles
+        // App 也是空：若 Web 明确是未登录导致，保留可诊断的异常
+        webSubtitles.exceptionOrNull()?.let { throw it }
+        return emptyList()
+    }
+
+    /**
+     * 通过网页播放器接口获取字幕列表。
+     *
+     * @throws SubtitleLoginRequiredException 列表为空且服务端标记需要登录
+     */
+    private suspend fun getWebSubtitle(
+        aid: Long,
+        cid: Long,
+    ): List<Subtitle> {
+        val response =
+            BiliHttpApi
+                .getVideoSubtitleInfo(
+                    avid = aid,
+                    cid = cid,
+                ).getResponseData()
+        val subtitles =
+            response.subtitles
+                .map { Subtitle.fromSubtitleItem(it) }
+                // 空地址轨道（限流降级时会下发）无法播放，直接丢弃
+                .filter { it.url.isNotBlank() }
+        println(
+            "get subtitle: [aid=$aid, cid=$cid, needLogin=${response.needLoginSubtitle}, " +
+                "raw=${response.subtitles.size}, usable=${subtitles.size}, " +
+                "langs=${subtitles.joinToString(",") { it.lang }}]",
+        )
+        if (subtitles.isEmpty() && response.needLoginSubtitle) {
+            throw SubtitleLoginRequiredException()
+        }
+        return subtitles
+    }
+
+    /**
+     * 通过 App gRPC `DM.DmView` 获取字幕列表。
+     *
+     * stub 未初始化（未配置频道）时返回空列表，由调用方决定兜底。
+     */
+    private suspend fun getAppSubtitle(
+        aid: Long,
+        cid: Long,
+    ): List<Subtitle> {
+        val dmViewReply =
+            runCatching {
+                danmakuStub?.dmView(
+                    dmViewReq {
+                        pid = aid
+                        oid = cid
+                        type = 1
+                    },
+                )
+            }.onFailure { handleGrpcException(it) }.getOrNull()
+        return dmViewReply
+            ?.subtitle
+            ?.subtitlesList
+            ?.map { Subtitle.fromSubtitleItem(it) }
+            ?.filter { it.url.isNotBlank() }
+            ?: emptyList()
+    }
 
     suspend fun sendHeartbeat(
         aid: Long,
