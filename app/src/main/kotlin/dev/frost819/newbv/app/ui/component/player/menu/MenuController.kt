@@ -354,7 +354,15 @@ private fun MenuList(
                             ),
                         )
                         addAll(uiState.subtitleList)
-                        sortBy { it.id }
+                        // 顺序：关闭 → 人工字幕 → AI 字幕。
+                        // 不能按 id 排：AI 轨道 id 是 1.9e18 量级，会把人工字幕和 AI 全打乱
+                        sortWith(
+                            compareBy<Subtitle>(
+                                { if (it.id == -1L) 0 else 1 },
+                                { it.type.ordinal },
+                                { it.lang },
+                            ),
+                        )
                     }
                 ClosedCaptionMenuList(
                     currentSubtitleId = uiState.subtitleId,

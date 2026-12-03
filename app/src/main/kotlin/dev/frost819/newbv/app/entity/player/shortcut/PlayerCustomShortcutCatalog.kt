@@ -9,6 +9,17 @@ import dev.frost819.newbv.data.datastore.PlaySpeed
  * 用于配置 UI（设置 → 音视频 → 自定义播放快捷键）展示可选项。
  */
 object PlayerCustomShortcutCatalog {
+    /**
+     * 内置默认长按倍速。
+     *
+     * 播放器"长按确认键 / 触屏长按"直接用它，不占用户的快捷键绑定槽位
+     * （确认键属于系统关键键，不允许出现在自定义绑定里）。
+     */
+    const val BUILT_IN_HOLD_SPEED = 2f
+
+    /** 内置默认长按倍速的展示文案，用于设置页说明。 */
+    const val BUILT_IN_HOLD_SPEED_DESCRIPTION = "长按确认键 / 触屏长按：2.0x 倍速（松开恢复）"
+
     /** 单个动作条目。 */
     data class ActionEntry(
         val action: PlayerCustomShortcutAction,
@@ -47,6 +58,18 @@ object PlayerCustomShortcutCatalog {
             )
 
             // 参数化动作
+            add(
+                valueGroup(
+                    id = "hold_playback_speed",
+                    displayName = "长按临时倍速",
+                    values =
+                        PlaySpeed.entries.filter { it.speed > 1f }.map { speed ->
+                            PlayerCustomShortcutAction.HoldPlaybackSpeed(speed.speed).entry(
+                                displayName = "长按 ${speed.speed}x",
+                            )
+                        },
+                ),
+            )
             add(
                 valueGroup(
                     id = "toggle_playback_speed",

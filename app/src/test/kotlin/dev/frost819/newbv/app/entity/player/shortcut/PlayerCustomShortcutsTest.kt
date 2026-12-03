@@ -69,6 +69,36 @@ class PlayerCustomShortcutsTest {
     }
 
     @Test
+    fun `serialize and parse roundtrip preserves hold speed action`() {
+        val shortcuts =
+            listOf(
+                PlayerCustomShortcut(KeyEvent.KEYCODE_1, PlayerCustomShortcutAction.HoldPlaybackSpeed(2.0f)),
+            )
+
+        val serialized = PlayerCustomShortcutsCodec.serialize(shortcuts)
+        val parsed = PlayerCustomShortcutsCodec.parse(serialized)
+
+        assertThat(parsed).hasSize(1)
+        val action = parsed[0].action as PlayerCustomShortcutAction.HoldPlaybackSpeed
+        assertThat(action.speed).isEqualTo(2.0f)
+    }
+
+    @Test
+    fun `normalize clamps hold speed into boost range`() {
+        // 长按加速低于 1 倍速没有意义，归一化时抬到 1.25x
+        val normalized =
+            PlayerCustomShortcutsCodec.normalize(
+                listOf(
+                    PlayerCustomShortcut(KeyEvent.KEYCODE_1, PlayerCustomShortcutAction.HoldPlaybackSpeed(0.5f)),
+                    PlayerCustomShortcut(KeyEvent.KEYCODE_2, PlayerCustomShortcutAction.HoldPlaybackSpeed(9f)),
+                ),
+            )
+
+        assertThat((normalized[0].action as PlayerCustomShortcutAction.HoldPlaybackSpeed).speed).isEqualTo(1.25f)
+        assertThat((normalized[1].action as PlayerCustomShortcutAction.HoldPlaybackSpeed).speed).isEqualTo(4f)
+    }
+
+    @Test
     fun `normalize deduplicates by keyCode keeping last`() {
         val shortcuts =
             listOf(

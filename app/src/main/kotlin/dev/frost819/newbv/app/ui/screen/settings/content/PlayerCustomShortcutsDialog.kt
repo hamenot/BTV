@@ -197,6 +197,22 @@ private fun MainStage(
                             .padding(vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
+                    // 内置默认项：长按加速不占用户绑定槽位（确认键不允许自定义绑定），
+                    // 但要在这里列出来，否则用户不知道这个手势存在、也没法关掉
+                    item(key = "built_in") {
+                        // 不可点击、不可改键，只作说明
+                        Column(modifier = Modifier.padding(vertical = 6.dp)) {
+                            Text(
+                                text = "内置默认",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Text(
+                                text = PlayerCustomShortcutCatalog.BUILT_IN_HOLD_SPEED_DESCRIPTION,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                     if (shortcuts.isEmpty()) {
                         item {
                             Text(

@@ -185,6 +185,7 @@ internal object PlayerControlsDefaults {
  * @param videoShot 缩略图数据（为 null 时不显示预览）
  * @param videoShotCache 缩略图缓存
  * @param isPgc 是否来自番剧（为 true 时隐藏 UP 主页按钮）
+ * @param hasSubtitle 是否有可用字幕轨道（无字幕时隐藏字幕入口）
  * @param danmakuEnabled 弹幕是否开启
  * @param isLooping 是否循环播放
  * @param onDirectionLeft seek 左移回调
@@ -213,6 +214,7 @@ fun ControllerVideoInfo(
     videoShot: VideoShot?,
     videoShotCache: VideoShotImageCache,
     isPgc: Boolean,
+    hasSubtitle: Boolean,
     danmakuEnabled: Boolean,
     isLooping: Boolean,
     refocusTick: Int = 0,
@@ -294,6 +296,7 @@ fun ControllerVideoInfo(
                 videoShot = videoShot,
                 videoShotCache = videoShotCache,
                 isPgc = isPgc,
+                hasSubtitle = hasSubtitle,
                 danmakuEnabled = danmakuEnabled,
                 isLooping = isLooping,
                 refocusTick = refocusTick,
@@ -388,6 +391,7 @@ fun ControllerVideoInfoBottom(
     videoShot: VideoShot?,
     videoShotCache: VideoShotImageCache,
     isPgc: Boolean,
+    hasSubtitle: Boolean,
     danmakuEnabled: Boolean,
     isLooping: Boolean,
     refocusTick: Int = 0,
@@ -619,6 +623,7 @@ fun ControllerVideoInfoBottom(
                 ) {
                     extraIcons(
                         isPgc = isPgc,
+                        hasSubtitle = hasSubtitle,
                         onOpenSetting = onOpenSetting,
                         onGoToUpPage = onGoToUpPage,
                         onShowInteraction = onShowInteraction,
@@ -670,6 +675,7 @@ private fun playbackIcons(
  */
 private fun extraIcons(
     isPgc: Boolean,
+    hasSubtitle: Boolean,
     onOpenSetting: (VideoPlayerMenuNavItem) -> Unit,
     onGoToUpPage: () -> Unit,
     onShowInteraction: () -> Unit,
@@ -679,7 +685,10 @@ private fun extraIcons(
         add(vectorIcon(Icons.Outlined.Image, "画质") { onOpenSetting(VideoPlayerMenuNavItem.Picture) })
         add(vectorIcon(Icons.Outlined.Speed, "倍速") { onOpenSetting(VideoPlayerMenuNavItem.PlaySpeed) })
         add(vectorIcon(Icons.Outlined.ClearAll, "弹幕设置") { onOpenSetting(VideoPlayerMenuNavItem.Danmaku) })
-        add(vectorIcon(Icons.Outlined.ClosedCaption, "字幕") { onOpenSetting(VideoPlayerMenuNavItem.ClosedCaption) })
+        // 没有字幕轨道时不放这个入口：点进去只有一个"关闭"，属于无效层级
+        if (hasSubtitle) {
+            add(vectorIcon(Icons.Outlined.ClosedCaption, "字幕") { onOpenSetting(VideoPlayerMenuNavItem.ClosedCaption) })
+        }
         if (!isPgc) {
             add(drawableIcon(R.drawable.contact_page_24px, "up主页", onGoToUpPage))
         }
@@ -822,6 +831,7 @@ private fun ControllerVideoInfoPreview() {
             videoShot = null,
             videoShotCache = VideoShotImageCache(),
             isPgc = false,
+            hasSubtitle = true,
             danmakuEnabled = true,
             isLooping = false,
             onDirectionLeft = {},

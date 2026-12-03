@@ -37,6 +37,16 @@ sealed interface PlayerCustomShortcutAction {
     data class TogglePlaybackSpeed(
         val speed: Float,
     ) : PlayerCustomShortcutAction
+
+    /**
+     * 按住期间临时切到 [speed]，松开恢复按下前的速度。
+     *
+     * 与 [TogglePlaybackSpeed] 的区别是它不改变用户的默认倍速，也不进入设置——
+     * 播放器"长按确认键 / 触屏长按 2x"用的就是它。
+     */
+    data class HoldPlaybackSpeed(
+        val speed: Float,
+    ) : PlayerCustomShortcutAction
 }
 
 /**

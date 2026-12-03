@@ -54,7 +54,7 @@ fun ClosedCaptionMenuList(
                     modifier = itemModifier,
                     items =
                         availableSubtitleTracks.map { subtitle ->
-                            if (subtitle.id == -1L) "关闭" else subtitle.langDoc
+                            if (subtitle.id == -1L) "关闭" else subtitle.displayName
                         },
                     selected = availableSubtitleTracks.indexOfFirst { it.id == currentSubtitleId },
                     onSelectedChanged = { onSubtitleChange(availableSubtitleTracks[it]) },

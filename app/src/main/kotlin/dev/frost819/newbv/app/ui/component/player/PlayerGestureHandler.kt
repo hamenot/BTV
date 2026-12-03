@@ -15,6 +15,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.positionChanged
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
 
 /**
@@ -52,6 +53,8 @@ enum class GestureTipType {
  * @param onBrightnessChange 亮度变化：deltaY > 0 增加亮度，< 0 降低亮度。
  * @param onVolumeChange 音量变化：deltaY > 0 增加音量，< 0 降低音量。
  * @param onUserInteraction 任意触摸交互（含被子组件消费的按钮点击），用于重置控制器自动隐藏倒计时。
+ * @param onLongPressStart 长按开始（默认 500ms 无位移），用于临时加速等"按住生效"的操作。
+ * @param onLongPressEnd 长按结束（手指抬起，或长按后开始拖拽）。
  */
 data class PlayerGestureCallbacks(
     val onSingleTap: () -> Unit,
@@ -61,6 +64,8 @@ data class PlayerGestureCallbacks(
     val onBrightnessChange: (deltaY: Float) -> Unit,
     val onVolumeChange: (deltaY: Float) -> Unit,
     val onUserInteraction: () -> Unit = {},
+    val onLongPressStart: () -> Unit = {},
+    val onLongPressEnd: () -> Unit = {},
 )
 
 /**
@@ -104,6 +109,7 @@ fun Modifier.playerGestures(
         val doubleTapTimeout = 300L
         val tapSlop = 40f
         val dragThreshold = 10f
+        val longPressTimeoutMillis = viewConfiguration.longPressTimeoutMillis
 
         var lastTapTime = 0L
 
@@ -121,16 +127,53 @@ fun Modifier.playerGestures(
             var totalDeltaX = 0f
             var totalDeltaY = 0f
             var isHorizontalDrag: Boolean? = null
+            // 长按：按下后无位移超过系统阈值即触发，抬手结束。
+            // 按在控件上（事件已被子组件消费）时不触发，避免点按钮时误加速。
+            var longPressTriggered = false
+            var longPressDisabled = firstDown.isConsumed
 
             while (true) {
-                val event = awaitPointerEvent(PointerEventPass.Main)
+                val elapsed = System.currentTimeMillis() - startTime
+                // 触摸屏会持续上报极小的位移事件，光靠"等不到事件"判定长按会漏掉这种情况：
+                // 事件一直来、阈值已过，这里在每次事件循环里补一次判定。
+                if (!longPressTriggered && !longPressDisabled && !isDragging &&
+                    elapsed >= longPressTimeoutMillis
+                ) {
+                    longPressTriggered = true
+                    callbacks.onLongPressStart()
+                    continue
+                }
+                // 距长按阈值还剩多少毫秒；触发/禁用/已在拖拽时不再等待超时
+                val longPressWait =
+                    if (!longPressTriggered && !longPressDisabled && !isDragging) {
+                        longPressTimeoutMillis - elapsed
+                    } else {
+                        -1L
+                    }
+                val event =
+                    if (longPressWait > 0) {
+                        withTimeoutOrNull(longPressWait) { awaitPointerEvent(PointerEventPass.Main) }
+                    } else {
+                        awaitPointerEvent(PointerEventPass.Main)
+                    }
+                // 超时返回 null：说明这段时间内没有任何位移，判定为长按
+                if (event == null) {
+                    longPressTriggered = true
+                    callbacks.onLongPressStart()
+                    continue
+                }
                 val changes = event.changes
 
                 val change = changes.firstOrNull() ?: continue
 
                 if (!change.pressed) {
                     // 手指抬起
-                    val duration = System.currentTimeMillis() - startTime
+                    // 长按抬手只结束长按，不算 tap / 拖拽
+                    if (longPressTriggered) {
+                        callbacks.onLongPressEnd()
+                        change.consume()
+                        break
+                    }
 
                     // 如果事件已被子组件消费（如按钮点击），跳过手势处理
                     if (change.isConsumed) break
@@ -161,7 +204,10 @@ fun Modifier.playerGestures(
                 }
 
                 // 如果事件已被子组件消费（如进度条拖拽），跳过移动处理
-                if (change.isConsumed) continue
+                if (change.isConsumed) {
+                    longPressDisabled = true
+                    continue
+                }
 
                 // 手指移动中
                 if (change.positionChanged()) {
@@ -177,6 +223,11 @@ fun Modifier.playerGestures(
                     if (isHorizontalDrag == null && (absX > dragThreshold || absY > dragThreshold)) {
                         isHorizontalDrag = absX > absY
                         isDragging = true
+                        // 长按期间开始拖拽：先结束加速，避免"边加速边拖进度"
+                        if (longPressTriggered) {
+                            longPressTriggered = false
+                            callbacks.onLongPressEnd()
+                        }
                     }
 
                     if (isHorizontalDrag == true) {

@@ -142,6 +142,10 @@ object PlayerCustomShortcutsCodec {
             is PlayerCustomShortcutAction.TogglePlaybackSpeed ->
                 copy(speed = speed.coerceIn(0.25f, 4f))
 
+            // 长按加速只用于"更快"，低于 1 倍速没有意义
+            is PlayerCustomShortcutAction.HoldPlaybackSpeed ->
+                copy(speed = speed.coerceIn(1.25f, 4f))
+
             else -> this
         }
 
@@ -164,6 +168,9 @@ object PlayerCustomShortcutsCodec {
 
             is PlayerCustomShortcutAction.TogglePlaybackSpeed ->
                 "set_playback_speed" to buildJsonObject { put("speed", speed) }
+
+            is PlayerCustomShortcutAction.HoldPlaybackSpeed ->
+                "hold_playback_speed" to buildJsonObject { put("speed", speed) }
         }
 
     private fun actionFromStorage(
@@ -187,6 +194,11 @@ object PlayerCustomShortcutsCodec {
 
             "set_playback_speed" ->
                 PlayerCustomShortcutAction.TogglePlaybackSpeed(
+                    params.float("speed") ?: return null,
+                )
+
+            "hold_playback_speed" ->
+                PlayerCustomShortcutAction.HoldPlaybackSpeed(
                     params.float("speed") ?: return null,
                 )
 

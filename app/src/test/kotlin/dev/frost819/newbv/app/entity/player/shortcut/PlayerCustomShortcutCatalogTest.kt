@@ -49,11 +49,23 @@ class PlayerCustomShortcutCatalogTest {
     }
 
     @Test
-    fun `toggle_playback_speed is the only parameterized action group`() {
+    fun `parameterized action groups are speed toggle and hold speed`() {
         val groups = PlayerCustomShortcutCatalog.groups()
         val paramGroupIds = groups.filter { it.values.size > 1 }.map { it.id }
 
-        assertThat(paramGroupIds).containsExactly("toggle_playback_speed")
+        assertThat(paramGroupIds).containsExactly("hold_playback_speed", "toggle_playback_speed")
+    }
+
+    @Test
+    fun `hold_playback_speed group only offers speeds above normal`() {
+        val groups = PlayerCustomShortcutCatalog.groups()
+        val holdGroup = groups.find { it.id == "hold_playback_speed" }!!
+
+        assertThat(holdGroup.values).isNotEmpty()
+        holdGroup.values.forEach { entry ->
+            val action = entry.action as PlayerCustomShortcutAction.HoldPlaybackSpeed
+            assertThat(action.speed).isGreaterThan(1f)
+        }
     }
 
     @Test

@@ -125,9 +125,12 @@ fun VideoPlayerController(
     // 点哪个就带着对应分类进去，不用再在面板里挪一次导航
     var menuNavItem by remember { mutableStateOf(VideoPlayerMenuNavItem.PlaySpeed) }
 
+    // 没有字幕轨道时控制条不显示字幕按钮，右组少一个，面板锚点要跟着挪
+    val hasSubtitle = uiState.subtitleList.isNotEmpty()
+
     // 右组按钮总数：4 个设置入口 + (非番剧才有 UP 主页) + 交互 + 评论。
     // 面板要锚到按钮正上方，得知道它在这排按钮里排第几个。
-    val rightGroupCount = if (isPgc) 6 else 7
+    val rightGroupCount = (if (isPgc) 6 else 7) - if (hasSubtitle) 0 else 1
     val menuAnchorFromRight =
         PlayerControlsDefaults.rightButtonCenterFromRight(
             index =
@@ -284,6 +287,44 @@ fun VideoPlayerController(
         onShowShortcutTip(tip)
     }
 
+    /**
+     * 是否处于"长按"中。
+     *
+     * 与 [holdSpeedPrev] 分开：当前倍速本来就 ≥ 目标倍速时长按不改变速度，
+     * 但松手仍然不能落到"播放/暂停"分支上（否则长按一下反而把视频暂停了）。
+     */
+    var holdActive by remember { mutableStateOf(false) }
+
+    /** 长按加速按下前的倍速；null 表示这次长按没有真正改变速度。 */
+    var holdSpeedPrev by remember { mutableStateOf<Float?>(null) }
+
+    /**
+     * 开始长按加速。
+     *
+     * 重复 KeyDown 直接忽略；用户当前倍速本来就不低于目标倍速时只记状态、不动速度——
+     * 否则"长按加速"反而会让播放变慢，与直觉相反。
+     */
+    fun startHoldSpeed(speed: Float) {
+        if (holdActive) return
+        holdActive = true
+        val previous = uiState.playSpeed
+        if (previous >= speed) return
+        holdSpeedPrev = previous
+        onPlaySpeedChange(speed)
+        gestureTipState.value =
+            GestureTipState(isActive = true, type = GestureTipType.Speed, value = speed)
+    }
+
+    /** 结束长按加速，恢复到按下前的倍速。 */
+    fun stopHoldSpeed() {
+        if (!holdActive) return
+        holdActive = false
+        val previous = holdSpeedPrev ?: return
+        holdSpeedPrev = null
+        onPlaySpeedChange(previous)
+        gestureTipState.value = GestureTipState(isActive = false)
+    }
+
     fun executeCustomShortcut(action: PlayerCustomShortcutAction) {
         // PGC 默认走详情页且无 UP/相关视频，对应的路由类快捷键直接禁用并提示
         if (isPgc && action in pgcUnsupportedShortcutActions) {
@@ -324,6 +365,12 @@ fun VideoPlayerController(
                 onPlaySpeedChange(targetSpeed)
             }
 
+            // 长按类动作本来由 KeyDown/KeyUp 驱动；这里兜底处理非按键触发路径
+            is PlayerCustomShortcutAction.HoldPlaybackSpeed -> {
+                startHoldSpeed(action.speed)
+                status = "${action.speed}x"
+            }
+
             is PlayerCustomShortcutAction.ToggleDanmakuMask -> {
                 val newMaskEnabled = !uiState.danmakuState.maskEnabled
                 status = if (newMaskEnabled) "开" else "关"
@@ -340,10 +387,19 @@ fun VideoPlayerController(
         val keyCode = event.nativeKeyEvent.keyCode
         if (!PlayerCustomShortcutKeys.isAllowedKeyCode(keyCode)) return false
         val shortcut = PlayerCustomShortcutsStore.getByKey()[keyCode] ?: return false
-        if (event.type == KeyEventType.KeyUp) return true
+        val action = shortcut.action
+        if (event.type == KeyEventType.KeyUp) {
+            // 长按类动作靠 KeyUp 收尾，其余动作不需要 KeyUp
+            if (action is PlayerCustomShortcutAction.HoldPlaybackSpeed) stopHoldSpeed()
+            return true
+        }
         if (event.type != KeyEventType.KeyDown) return false
         if (event.nativeKeyEvent.repeatCount != 0) return true
-        executeCustomShortcut(shortcut.action)
+        if (action is PlayerCustomShortcutAction.HoldPlaybackSpeed) {
+            startHoldSpeed(action.speed)
+        } else {
+            executeCustomShortcut(action)
+        }
         return true
     }
 
@@ -404,10 +460,18 @@ fun VideoPlayerController(
                 in confirmKeys -> {
                     if (event.type == KeyEventType.KeyDown) {
                         if (event.nativeKeyEvent.isLongPress) {
-                            showMenuController = true
+                            // 长按确认键 = 临时 2x 倍速（内置默认快捷键，见自定义快捷键设置页）。
+                            // 早期这里是"长按弹设置菜单"，现在菜单由菜单键打开，
+                            // 长按这种带时间轴的按键更适合做倍速。
+                            startHoldSpeed(PlayerCustomShortcutCatalog.BUILT_IN_HOLD_SPEED)
                         }
                         return true
                     } else {
+                        // 长按松手只结束长按，不触发"暂停/回到开头"
+                        if (holdActive) {
+                            stopHoldSpeed()
+                            return true
+                        }
                         if (uiState.showBackToStart) {
                             onBackToStart()
                         } else {
@@ -509,6 +573,11 @@ fun VideoPlayerController(
                                 }
                             },
                             onUserInteraction = onInteraction,
+                            // 触屏长按 = 临时加速，与遥控器长按确认键同一套行为
+                            onLongPressStart = {
+                                startHoldSpeed(PlayerCustomShortcutCatalog.BUILT_IN_HOLD_SPEED)
+                            },
+                            onLongPressEnd = { stopHoldSpeed() },
                         ),
                     gestureTipState = gestureTipState,
                 ),
@@ -607,6 +676,8 @@ fun VideoPlayerController(
                 videoShot = uiState.videoShot,
                 videoShotCache = videoShotCache,
                 isPgc = isPgc,
+                // 字幕列表为空（视频没有字幕、或未登录拿不到 AI 字幕）时不显示字幕入口
+                hasSubtitle = uiState.subtitleList.isNotEmpty(),
                 danmakuEnabled = uiState.danmakuState.enabledTypes.isNotEmpty(),
                 isLooping = isLooping,
                 refocusTick = seekRefocusTick,
