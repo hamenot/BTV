@@ -16,6 +16,7 @@ import dev.frost819.newbv.biliapi.entity.video.Dimension
  * @param cover 封面
  * @param duration 时长
  * @param dimension 分辨率
+ * @param badge 会员 / 付费等角标，null 表示无角标
  */
 data class Episode(
     val id: Int,
@@ -28,6 +29,7 @@ data class Episode(
     val cover: String,
     val duration: Int,
     val dimension: Dimension?,
+    val badge: PgcBadge? = null,
 ) {
     companion object {
         fun fromEpisode(episode: bilibili.app.view.v1.Episode) =
@@ -68,6 +70,12 @@ data class Episode(
                 epid = episode.epId,
                 duration = episode.duration,
                 dimension = episode.dimension?.let { Dimension.fromDimension(it) },
+                badge =
+                    PgcBadge.from(
+                        text = episode.badge,
+                        bgColor = episode.badgeInfo.bgColor,
+                        bgColorNight = episode.badgeInfo.bgColorNight,
+                    ),
             )
     }
 }

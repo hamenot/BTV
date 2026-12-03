@@ -36,6 +36,10 @@ data class VideoPlayerRoute(
     val epid: Long? = null,
     val title: String = "",
     val cover: String = "",
+    /** 番剧/影视的 season ID（UGC 为 0）。心跳上报 Season 类型必须携带，否则服务器无法关联进度。 */
+    val seasonId: Long = 0,
+    /** 断点续播位置（秒）。仅当播放目标就是历史分集时由详情页携带；0 表示从头播。 */
+    val lastPlayed: Int = 0,
 )
 
 /** 番剧播放器页面。 */
@@ -100,6 +104,20 @@ data class FollowRoute(
 data class PgcFeatureRoute(
     val seasonId: Long = 0,
     val epid: Long? = null,
+)
+
+/**
+ * PGC 索引页。
+ *
+ * @property pgcType 分区枚举名（[dev.frost819.newbv.biliapi.entity.pgc.PgcType]），如 `Movie`。
+ * @property filterKey 进入时预设的筛选参数 key（见 `PgcIndexFilterKey`），空表示不预设。
+ * @property filterValue 预设值（枚举常量名），如 `PlayCount`。
+ */
+@Serializable
+data class PgcIndexRoute(
+    val pgcType: String = "Movie",
+    val filterKey: String = "",
+    val filterValue: String = "",
 )
 
 // ── 设置 ──────────────────────────────────────────────────────────────

@@ -4,6 +4,7 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -44,6 +45,7 @@ import dev.frost819.newbv.app.ui.component.focusSaverItem
 import dev.frost819.newbv.app.ui.component.videocard.SeasonCard
 import dev.frost819.newbv.app.ui.component.videocard.SeasonCardData
 import dev.frost819.newbv.app.ui.navigation.PgcFeatureRoute
+import dev.frost819.newbv.app.ui.navigation.PgcIndexRoute
 import dev.frost819.newbv.app.viewmodel.pgc.PgcViewModel
 import dev.frost819.newbv.biliapi.entity.CarouselData
 import dev.frost819.newbv.biliapi.entity.pgc.PgcItem
@@ -143,6 +145,7 @@ fun PgcContent(
                     },
         ) {
             PgcGrid(
+                pgcType = selectedTab.pgcType,
                 viewModel = viewModel,
                 navController = navController,
                 focusSaver = focusSaver,
@@ -157,14 +160,17 @@ private const val CAROUSEL_FOCUS_KEY = "pgc_carousel"
 /**
  * 信息流卡片在 [FocusSaver] 中登记的焦点 key。
  *
- * 横幅按下的落点要用它取首张卡片的 [FocusRequester]，两边必须同一个 key。
+ * 快捷索引最后一行按下的落点要用它取首张卡片的 [FocusRequester]，两边必须同一个 key。
  */
 private fun itemFocusKey(index: Int): String = "pgc_item_$index"
 
-/** 横幅按下后，把焦点护送到首张卡片的重试间隔（毫秒）。 */
+/** 快捷索引首个入口在 [FocusSaver] 中登记的焦点 key（横幅按下的落点）。 */
+private const val QUICK_INDEX_ENTRY_KEY = "pgc_quick_index_entry"
+
+/** 横幅按下后，把焦点护送到快捷索引的重试间隔（毫秒）。 */
 private const val CAROUSEL_DOWN_FOCUS_INTERVAL_MILLIS = 120L
 
-/** 横幅按下后，把焦点护送到首张卡片的重试次数。 */
+/** 横幅按下后，把焦点护送到快捷索引的重试次数。 */
 private const val CAROUSEL_DOWN_FOCUS_ATTEMPTS = 5
 
 /** PGC 页面的布局尺寸。 */
@@ -189,23 +195,29 @@ private object PgcLayoutDefaults {
 }
 
 /**
- * PGC 番剧网格（含轮播图）。
+ * PGC 番剧网格（含轮播图与快捷索引）。
  *
- * 第一行为通栏轮播图，后续为番剧卡片网格 + 无限滚动。
+ * 第一行为通栏轮播图 + 其下方的快捷索引，后续为番剧卡片网格 + 无限滚动。
  * 距离底部 10 条时触发加载更多。
+ *
+ * @param pgcType 当前分区，决定快捷索引的文案与跳转目标。
  */
 @Composable
 private fun PgcGrid(
+    pgcType: PgcType,
     viewModel: PgcViewModel,
     navController: NavController,
     focusSaver: FocusSaver,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val gridState = rememberLazyGridState()
+    val quickIndexRows = remember(pgcType) { buildQuickIndexRows(pgcType) }
 
-    // 横幅按下的落点：显式指定首张卡片。
-    // 横幅是通栏大图，下方 5 张卡片水平全部与它重叠，交给默认空间搜索会按"中心距离"
+    // 横幅按下的落点：显式指定快捷索引的首个入口。
+    // 横幅是通栏大图，下方整排元素水平全部与它重叠，交给默认空间搜索会按"中心距离"
     // 挑一个，落哪张不确定（实测常落在中间那张）。这里直接接管下方向。
+    val quickEntryRequester = focusSaver.focusRequesterFor(QUICK_INDEX_ENTRY_KEY)
+    // 快捷索引最后一行按下的落点：首张卡片。
     val firstCardRequester = focusSaver.focusRequesterFor(itemFocusKey(0))
     val scope = rememberCoroutineScope()
 
@@ -229,53 +241,76 @@ private fun PgcGrid(
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // 轮播图：通栏铺满内容区宽度，高度按宽高比算出（见 PgcLayoutDefaults）。
-        // 加载中保留占位避免内容跳动；
+        // 轮播图 + 快捷索引放在同一个通栏 item 里：
+        // 两者在版面上是"横幅及其下方的一条索引"，合成一个 item 后，横幅获焦时
+        // 索引里的芯片已经挂载，按下方向键可以直接把焦点送到索引首项。
+        // 加载中保留轮播占位避免内容跳动；
         // 加载完却没有数据时必须把占位收掉——否则顶部会留一大块空白，
         // 把下面的番剧卡片整体顶出屏幕，看起来就像"信息流加载失败"。
         item(span = { GridItemSpan(maxLineSpan) }) {
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                 val carouselHeight = maxWidth / PgcLayoutDefaults.CarouselAspectRatio
 
-                when {
-                    state.carouselItems.isNotEmpty() -> {
-                        PgcCarousel(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .height(carouselHeight)
-                                    // 接管下方向：把焦点送到首张卡片。
-                                    // 必须反复请求而不是只请求一次——请求会触发
-                                    // bringIntoView 滚动，滚动过程中卡片会被懒列表
-                                    // 回收再挂上，一次性请求很容易把焦点丢在半路。
-                                    // 已经落在目标上时的重复请求是幂等的，不会抖。
-                                    .onPreviewKeyEvent { event ->
-                                        if (event.key == Key.DirectionDown &&
-                                            event.type == KeyEventType.KeyDown
-                                        ) {
-                                            scope.launch {
-                                                repeat(CAROUSEL_DOWN_FOCUS_ATTEMPTS) {
-                                                    runCatching { firstCardRequester.requestFocus() }
-                                                    delay(CAROUSEL_DOWN_FOCUS_INTERVAL_MILLIS)
+                Column {
+                    when {
+                        state.carouselItems.isNotEmpty() -> {
+                            PgcCarousel(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .height(carouselHeight)
+                                        // 接管下方向：把焦点送到快捷索引的首个入口。
+                                        // 必须反复请求而不是只请求一次——请求会触发
+                                        // bringIntoView 滚动，滚动过程中目标会被懒列表
+                                        // 回收再挂上，一次性请求很容易把焦点丢在半路。
+                                        // 已经落在目标上时的重复请求是幂等的，不会抖。
+                                        .onPreviewKeyEvent { event ->
+                                            if (event.key == Key.DirectionDown &&
+                                                event.type == KeyEventType.KeyDown
+                                            ) {
+                                                scope.launch {
+                                                    repeat(CAROUSEL_DOWN_FOCUS_ATTEMPTS) {
+                                                        runCatching { quickEntryRequester.requestFocus() }
+                                                        delay(CAROUSEL_DOWN_FOCUS_INTERVAL_MILLIS)
+                                                    }
                                                 }
+                                                true
+                                            } else {
+                                                false
                                             }
-                                            true
-                                        } else {
-                                            false
-                                        }
-                                    }.focusSaverItem(focusSaver, CAROUSEL_FOCUS_KEY),
-                            data = state.carouselItems,
-                            onClick = { item -> navigateToCarouselItem(navController, item) },
-                        )
+                                        }.focusSaverItem(focusSaver, CAROUSEL_FOCUS_KEY),
+                                data = state.carouselItems,
+                                onClick = { item -> navigateToCarouselItem(navController, item) },
+                            )
+                        }
+                        state.carouselLoading -> {
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .height(carouselHeight),
+                            )
+                        }
                     }
-                    state.carouselLoading -> {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .height(carouselHeight),
-                        )
-                    }
+
+                    PgcQuickIndex(
+                        rows = quickIndexRows,
+                        focusSaver = focusSaver,
+                        entryKey = QUICK_INDEX_ENTRY_KEY,
+                        onOptionClick = { key, value ->
+                            navigateToPgcIndex(
+                                navController = navController,
+                                pgcType = pgcType,
+                                filterKey = key,
+                                filterValue = value,
+                            )
+                        },
+                        // 「全部」= 不带任何预设，直接进该分区的索引页
+                        onAllClick = {
+                            navController.navigate(PgcIndexRoute(pgcType = pgcType.name))
+                        },
+                        onNavigateDown = { runCatching { firstCardRequester.requestFocus() }.isSuccess },
+                    )
                 }
             }
         }
@@ -345,8 +380,10 @@ private fun navigateToCarouselItem(
  *
  * Feed 条目的 `season_id` 允许缺失（此时为 -1 占位），此时用 `episode_id`
  * 兜底，否则详情页会拿到无效的 season_id 而显示为空。
+ *
+ * 索引页的卡片复用同一套跳转规则。
  */
-private fun navigateToPgcItem(
+internal fun navigateToPgcItem(
     navController: NavController,
     item: PgcItem,
 ) {
@@ -359,4 +396,26 @@ private fun navigateToPgcItem(
         episodeId != null ->
             navController.navigate(PgcFeatureRoute(epid = episodeId.toLong()))
     }
+}
+
+/**
+ * 跳转分区索引页，并带上快捷索引点中的预设条件。
+ *
+ * @param pgcType 分区。
+ * @param filterKey 预设的筛选参数 key（见 `PgcIndexFilterKey`）。
+ * @param filterValue 预设值（枚举常量名）。
+ */
+private fun navigateToPgcIndex(
+    navController: NavController,
+    pgcType: PgcType,
+    filterKey: String,
+    filterValue: String,
+) {
+    navController.navigate(
+        PgcIndexRoute(
+            pgcType = pgcType.name,
+            filterKey = filterKey,
+            filterValue = filterValue,
+        ),
+    )
 }

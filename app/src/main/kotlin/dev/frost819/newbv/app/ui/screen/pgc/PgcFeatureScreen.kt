@@ -68,6 +68,7 @@ import coil3.compose.AsyncImage
 import dev.frost819.newbv.app.ui.component.DetailScrollColumn
 import dev.frost819.newbv.app.ui.component.FocusSaver
 import dev.frost819.newbv.app.ui.component.LoadingTip
+import dev.frost819.newbv.app.ui.component.PgcBadgeChip
 import dev.frost819.newbv.app.ui.component.dialog.EpisodeGridButton
 import dev.frost819.newbv.app.ui.component.dialog.EpisodeListDialog
 import dev.frost819.newbv.app.ui.component.rememberFocusSaver
@@ -149,6 +150,9 @@ private fun SeasonDetailScreen(navController: NavController) {
                             epid = effect.epid?.toLong(),
                             title = effect.title,
                             cover = effect.cover,
+                            // Season 心跳关联 + 断点续播进度（目标即历史分集时非 0）
+                            seasonId = effect.seasonId.toLong(),
+                            lastPlayed = effect.lastPlayed,
                         ),
                     ) {
                         popUpTo<VideoPlayerRoute> { inclusive = true }
@@ -355,17 +359,31 @@ private fun SeasonInfoHeader(
                 .onFocusChanged { if (it.hasFocus) onTopAreaFocused() },
     ) {
         // 封面只是展示，不是交互点：不聚焦、不点击，也不参与焦点记忆。
-        AsyncImage(
+        // 会员 / 付费角标叠在右上角，与官方详情页海报一致。
+        Box(
             modifier =
                 Modifier
                     .width(240.dp)
                     .fillMaxHeight()
                     .aspectRatio(0.7f)
                     .clip(MaterialTheme.shapes.large),
-            model = detail.cover,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-        )
+        ) {
+            AsyncImage(
+                modifier = Modifier.fillMaxSize(),
+                model = detail.cover,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+            )
+            detail.badge?.let { badge ->
+                PgcBadgeChip(
+                    badge = badge,
+                    modifier =
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(8.dp),
+                )
+            }
+        }
 
         Spacer(modifier = Modifier.width(24.dp))
 
@@ -706,6 +724,16 @@ private fun EpisodeCard(
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                 )
+                // 分集右上角角标：会员 / 付费 / 限免，文案与配色由服务端下发
+                episode.badge?.let { badge ->
+                    PgcBadgeChip(
+                        badge = badge,
+                        modifier =
+                            Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(4.dp),
+                    )
+                }
                 if (isLastWatched) {
                     Surface(
                         modifier =

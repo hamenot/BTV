@@ -20,6 +20,7 @@ import dev.frost819.newbv.biliapi.http.entity.season.WebSeasonData
  * @param seasons 同系列剧集列表,
  * @param episodes 剧集视频列表
  * @param sections 相关视频列表
+ * @param badge 整季角标（会员 / 付费），null 表示免费或无法判定
  */
 data class SeasonDetail(
     val title: String,
@@ -36,6 +37,7 @@ data class SeasonDetail(
     val episodes: List<Episode> = emptyList(),
     val sections: List<Section> = emptyList(),
     var playerIcon: PlayerIcon? = null,
+    val badge: PgcBadge? = null,
 ) {
     companion object {
         fun fromSeasonData(seasonData: WebSeasonData): SeasonDetail =
@@ -57,6 +59,8 @@ data class SeasonDetail(
                         .map { Section.fromSection(it) }
                         // 过滤掉跳转别的 pgc 的视频后可能出现空列表
                         .filter { it.episodes.isNotEmpty() },
+                // 网页季详情没有季级角标字段，从分集角标里挑一个代表整季
+                badge = PgcBadge.pickSeasonBadge(seasonData.episodes.map { Episode.fromEpisode(it).badge }),
             )
 
         fun fromSeasonData(seasonData: AppSeasonData): SeasonDetail =
@@ -90,6 +94,20 @@ data class SeasonDetail(
                         .filter { it.style == "section" }
                         .map { Section.fromModule(it) },
                 playerIcon = PlayerIcon.fromPlayerIcon(seasonData.playerIcon),
+                // App 端直接下发季级角标，缺失时再退回分集角标
+                badge =
+                    PgcBadge.from(
+                        text = seasonData.badge,
+                        bgColor = seasonData.badgeInfo?.bgColor,
+                        bgColorNight = seasonData.badgeInfo?.bgColorNight,
+                    ) ?: PgcBadge.pickSeasonBadge(
+                        seasonData.modules
+                            .firstOrNull { it.style == "positive" }
+                            ?.data
+                            ?.episodes
+                            .orEmpty()
+                            .map { Episode.fromEpisode(it).badge },
+                    ),
             )
     }
 

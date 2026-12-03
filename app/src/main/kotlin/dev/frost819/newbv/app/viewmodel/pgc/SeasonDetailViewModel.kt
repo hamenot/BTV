@@ -68,6 +68,10 @@ sealed interface SeasonDetailUiEffect {
         val title: String,
         val cover: String,
         val epid: Int?,
+        /** 所属季 ID：Season 类型心跳上报必须携带，否则服务器无法关联进度。 */
+        val seasonId: Int,
+        /** 断点续播位置（秒）。仅当播放目标就是历史分集时非 0。 */
+        val lastPlayed: Int,
     ) : SeasonDetailUiEffect
 }
 
@@ -376,6 +380,18 @@ class SeasonDetailViewModel
                 videoInfoRepository.updateVideoList(episodeList)
             }
 
+            // 断点续播：仅当播放目标就是历史分集（本地共享状态或服务端观看记录）时才携带进度。
+            // 不带进度会让播放器从 0 秒开始，服务器上的观看进度被无视。
+            val state = _uiState.value
+            val lastPlayed =
+                when {
+                    episode.cid == state.historyLastPlayedCid && state.historyLastPlayedTime > 0 ->
+                        state.historyLastPlayedTime
+
+                    // 服务端记录的"已看完"进度（-1 或负值）不用于续播
+                    else -> 0
+                }
+
             viewModelScope.launch {
                 _uiEffect.emit(
                     SeasonDetailUiEffect.NavigateToPlayer(
@@ -384,6 +400,8 @@ class SeasonDetailViewModel
                         title = episode.title,
                         cover = episode.cover,
                         epid = episode.epid,
+                        seasonId = state.seasonDetail?.seasonId ?: 0,
+                        lastPlayed = lastPlayed,
                     ),
                 )
             }
