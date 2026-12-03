@@ -335,7 +335,8 @@ private fun <T : Enum<T>> quickOptions(
     all: List<T>,
     labelOf: (T) -> String,
 ): List<PgcQuickIndexOption> =
-    all.drop(1)
+    all
+        .drop(1)
         .take(QUICK_INDEX_MAX_OPTIONS)
         .map { PgcQuickIndexOption(value = it.name, label = labelOf(it)) }
 

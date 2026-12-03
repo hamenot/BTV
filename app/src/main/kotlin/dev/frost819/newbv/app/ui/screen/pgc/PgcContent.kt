@@ -149,6 +149,7 @@ fun PgcContent(
                 viewModel = viewModel,
                 navController = navController,
                 focusSaver = focusSaver,
+                onNavigateLeftToRail = onNavToRail,
             )
         }
     }
@@ -192,6 +193,9 @@ private object PgcLayoutDefaults {
 
     /** 信息流卡片的缩放比例（原尺寸偏大，整体收到 0.8 倍）。 */
     const val CardScale = 0.8f
+
+    /** 信息流列数：首列卡片（`index % Columns == 0`）就是内容区的左边界。 */
+    const val Columns = 5
 }
 
 /**
@@ -201,6 +205,8 @@ private object PgcLayoutDefaults {
  * 距离底部 10 条时触发加载更多。
  *
  * @param pgcType 当前分区，决定快捷索引的文案与跳转目标。
+ * @param onNavigateLeftToRail 内容区左边界（快捷索引行首、信息流首列）按左键的去向
+ *   （聚焦拥有本页顶栏的轨道条目），与顶栏左移同一套规则。
  */
 @Composable
 private fun PgcGrid(
@@ -208,6 +214,7 @@ private fun PgcGrid(
     viewModel: PgcViewModel,
     navController: NavController,
     focusSaver: FocusSaver,
+    onNavigateLeftToRail: () -> Boolean = { false },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val gridState = rememberLazyGridState()
@@ -236,7 +243,7 @@ private fun PgcGrid(
 
     TvLazyVerticalGrid(
         state = gridState,
-        columns = GridCells.Fixed(5),
+        columns = GridCells.Fixed(PgcLayoutDefaults.Columns),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -310,6 +317,9 @@ private fun PgcGrid(
                             navController.navigate(PgcIndexRoute(pgcType = pgcType.name))
                         },
                         onNavigateDown = { runCatching { firstCardRequester.requestFocus() }.isSuccess },
+                        // 与顶栏一致：行首按左回到拥有本页的轨道条目（影视），
+                        // 而不是让空间搜索按纵向距离挑一个（会落到「搜索」并停留自动进入）。
+                        onNavigateLeft = onNavigateLeftToRail,
                     )
                 }
             }
@@ -336,7 +346,17 @@ private fun PgcGrid(
                 // 卡片整体缩到 0.8 倍：列宽变窄后封面已自动变小，
                 // 这里让评分字号、内边距等固定尺寸同步等比缩放。
                 scale = PgcLayoutDefaults.CardScale,
-                modifier = Modifier.focusSaverItem(focusSaver, itemFocusKey(index)),
+                // 首列卡片左边即内容区边界：按左要回到拥有本页的轨道条目，
+                // 否则空间搜索就近挑条目、其停留自动进入会把整页切走。
+                modifier =
+                    Modifier
+                        .then(
+                            if (index % PgcLayoutDefaults.Columns == 0) {
+                                Modifier.onDpadKeyDown(Key.DirectionLeft, onNavigateLeftToRail)
+                            } else {
+                                Modifier
+                            },
+                        ).focusSaverItem(focusSaver, itemFocusKey(index)),
             )
         }
 

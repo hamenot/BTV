@@ -39,6 +39,46 @@ private val ChipHeight = 36.dp
 private val QuickIndexTitleWidth = 52.dp
 
 /**
+ * 方向键接管：在 [key] 按下（KeyDown）时调用 [handler]，返回 true 表示事件已消费。
+ *
+ * 用于「必须显式指定落点」的场景——轨道覆盖在内容左侧、快捷索引三行各自在自己的
+ * 懒行里，交给焦点系统的空间搜索会按几何距离就近挑目标，落点全看元素当时的坐标
+ * （实测快捷索引行首按左会落到「搜索」，其停留自动进入还会把整页切走）。
+ *
+ * @param key 要接管的按键。
+ * @param handler 焦点走向；返回 false 表示目标未就绪，回退焦点系统的默认搜索。
+ */
+internal fun Modifier.onDpadKeyDown(
+    key: Key,
+    handler: (() -> Boolean)?,
+): Modifier =
+    if (handler == null) {
+        this
+    } else {
+        this.onPreviewKeyEvent { event ->
+            if (event.key == key && event.type == KeyEventType.KeyDown) {
+                handler()
+            } else {
+                false
+            }
+        }
+    }
+
+/**
+ * 快捷索引芯片在 [FocusSaver] 中登记的焦点 key。
+ *
+ * 行首「全部」与其余选项分开命名，避免选项下标与之混淆；上行/下行按位置定位芯片时
+ * 必须走同一个函数，否则取到的 [FocusRequester] 跟实际登记的 key 对不上。
+ *
+ * @param rowKey 行的 key（由 `buildQuickIndexRows` 下发）。
+ * @param position 芯片在行内的位置，0 表示行首的「全部」。
+ */
+private fun quickChipFocusKey(
+    rowKey: String,
+    position: Int,
+): String = if (position == 0) "quick_${rowKey}_all" else "quick_${rowKey}_opt_${position - 1}"
+
+/**
  * 索引筛选项芯片。
  *
  * 视觉与项目内其它「可选标签」（如分集页的系列芯片）一致：surfaceVariant 底、
@@ -122,6 +162,11 @@ fun PgcIndexChip(
  * @param onAllClick 点击「全部」：跳转未预设的索引页。
  * @param modifier Modifier。
  * @param onNavigateDown 最后一行按下方向键的去向（聚焦信息流首卡），null 表示走默认空间搜索。
+ * @param onNavigateLeft 每行首个入口（「全部」，即行内最左位置）按左键的去向
+ *   （聚焦拥有本页顶栏的轨道条目），null 表示走默认空间搜索。
+ *   必须显式指定：轨道是覆盖在左侧的兄弟节点，空间搜索按纵向距离就近挑条目，
+ *   落点取决于芯片当时的纵向位置——实测会落到「搜索」，其停留自动进入还会把
+ *   整页切走。与顶栏最左 Tab 的左移保持同一套规则。
  */
 @Composable
 fun PgcQuickIndex(
@@ -132,7 +177,28 @@ fun PgcQuickIndex(
     onAllClick: () -> Unit,
     modifier: Modifier = Modifier,
     onNavigateDown: (() -> Boolean)? = null,
+    onNavigateLeft: (() -> Boolean)? = null,
 ) {
+    // 下行落点：同一列的下一行芯片（下一行没有该位置时退到它的末项）。
+    //
+    // 必须显式接管：三行芯片各自在自己的 LazyRow 里，交给焦点系统的二维搜索会
+    // 越过中间的行直接落到信息流首卡——实测「热播·全部」按下 → 跳过风格/地区，
+    // 而向上（从信息流回末行）却是正常的，方向之间完全不对称。
+    fun downTarget(
+        rowIndex: Int,
+        position: Int,
+    ): (() -> Boolean)? {
+        val nextRow = rows.getOrNull(rowIndex + 1) ?: return onNavigateDown
+        return {
+            val targetPosition = position.coerceAtMost(nextRow.options.size)
+            runCatching {
+                focusSaver
+                    .focusRequesterFor(quickChipFocusKey(nextRow.key, targetPosition))
+                    .requestFocus()
+            }.isSuccess
+        }
+    }
+
     Column(
         modifier =
             modifier
@@ -143,7 +209,6 @@ fun PgcQuickIndex(
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         rows.forEachIndexed { rowIndex, row ->
-            val isLastRow = rowIndex == rows.lastIndex
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -156,26 +221,7 @@ fun PgcQuickIndex(
                     maxLines = 1,
                 )
                 LazyRow(
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .then(
-                                if (isLastRow && onNavigateDown != null) {
-                                    // 最后一行按下直接进信息流：行内芯片与首行卡片之间隔着
-                                    // 多行筛选，交给空间搜索容易落在空处。
-                                    Modifier.onPreviewKeyEvent { event ->
-                                        if (event.key == Key.DirectionDown &&
-                                            event.type == KeyEventType.KeyDown
-                                        ) {
-                                            onNavigateDown()
-                                        } else {
-                                            false
-                                        }
-                                    }
-                                } else {
-                                    Modifier
-                                },
-                            ),
+                    modifier = Modifier.weight(1f),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     item(key = "all_${row.key}") {
@@ -183,10 +229,15 @@ fun PgcQuickIndex(
                             text = "全部",
                             onClick = onAllClick,
                             modifier =
-                                Modifier.focusSaverItem(
-                                    focusSaver,
-                                    if (rowIndex == 0) entryKey else "quick_${row.key}_all",
-                                ),
+                                Modifier
+                                    .onDpadKeyDown(Key.DirectionDown, downTarget(rowIndex, 0))
+                                    // 行内首个芯片就是本行的最左边界：按左应离开内容区
+                                    // 去轨道，而不是交给空间搜索按纵向距离乱挑。
+                                    .onDpadKeyDown(Key.DirectionLeft, onNavigateLeft)
+                                    .focusSaverItem(
+                                        focusSaver,
+                                        if (rowIndex == 0) entryKey else quickChipFocusKey(row.key, 0),
+                                    ),
                         )
                     }
                     itemsIndexed(
@@ -197,10 +248,12 @@ fun PgcQuickIndex(
                             text = option.label,
                             onClick = { onOptionClick(row.key, option.value) },
                             modifier =
-                                Modifier.focusSaverItem(
-                                    focusSaver,
-                                    "quick_${row.key}_$index",
-                                ),
+                                Modifier
+                                    .onDpadKeyDown(Key.DirectionDown, downTarget(rowIndex, index + 1))
+                                    .focusSaverItem(
+                                        focusSaver,
+                                        quickChipFocusKey(row.key, index + 1),
+                                    ),
                         )
                     }
                 }
