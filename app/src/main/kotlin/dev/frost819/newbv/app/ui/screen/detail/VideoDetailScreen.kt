@@ -316,6 +316,8 @@ private fun VideoDetailContent(
                         bvid = detail.bvid,
                         title = detail.title,
                         cover = detail.cover,
+                        // 播放目标就是历史分集时携带断点进度（秒），避免无视服务器进度从头播
+                        lastPlayed = if (playCid == lastPlayedCid) lastPlayedTime else 0,
                     ),
                 ) {
                     popUpTo<VideoPlayerRoute> { inclusive = true }

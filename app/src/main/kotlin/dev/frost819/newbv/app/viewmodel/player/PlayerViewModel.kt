@@ -391,8 +391,16 @@ class PlayerViewModel
                     }
                 state.copy(
                     cid = targetCid,
-                    // 仅当目标就是历史分 P（且未看完）时才应用断点进度
-                    lastPlayed = if (targetCid == historyCid && historyTime > 0) historyTime else 0,
+                    lastPlayed =
+                        when {
+                            // 详情接口确认了历史分 P 且目标一致：以详情历史为准
+                            targetCid == historyCid && historyTime > 0 -> historyTime
+                            // 详情接口未返回可用历史（如 PGC 影子稿查不到）：
+                            // 保留调用方（详情页 Route）携带的断点进度，不得清零
+                            historyTime <= 0 -> state.lastPlayed
+                            // 历史属于其它分 P：从头播
+                            else -> 0
+                        },
                     authorMid = detail?.author?.mid ?: state.authorMid,
                     authorName = detail?.author?.name ?: state.authorName,
                 )

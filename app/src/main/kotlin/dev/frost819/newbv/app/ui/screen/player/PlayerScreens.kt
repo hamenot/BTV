@@ -55,10 +55,12 @@ fun NavGraphBuilder.videoPlayerScreen(navController: NavController) {
                 cid = route.cid,
                 epid = route.epid?.toInt(),
                 title = route.title,
-                lastPlayed = 0,
+                // 断点续播：详情页在播放目标 == 历史分集时携带服务器进度（秒）
+                lastPlayed = route.lastPlayed,
                 fromSeason = (route.epid?.toInt() ?: 0) > 0,
                 subType = 0,
-                seasonId = 0,
+                // Season 类型心跳必须携带有效 seasonId，否则进度无法上报到服务器
+                seasonId = route.seasonId.toInt(),
                 authorName = "",
             )
             // 2. 设置当前视频 aid（过滤 repository 数据，防止叠加打开错位）
