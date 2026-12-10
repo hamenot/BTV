@@ -372,7 +372,7 @@ object Prefs {
         restore = { LiveQualityLevel.fromQn(it) },
     )
 
-    // --- 播放器 - 空降助手（SponsorBlock，片段数据来自 bsbsb.top 社区） ---
+    // --- 播放器 - 空降助手（SponsorBlock，片段数据来自社区共享标注） ---
 
     /** 空降助手总开关。 */
     var sponsorBlockEnabled by pref(PrefKeys.sponsorBlockEnabled, true)

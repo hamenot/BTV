@@ -84,7 +84,7 @@ fun OtherSetting(
             title = "空降助手",
             supportText =
                 if (sponsorBlockEnabled) {
-                    "自动跳过视频中的赞助广告、三连提示等片段（数据来自 bsbsb.top 社区标注）"
+                    "自动跳过视频中的赞助广告、三连提示等片段（数据来自社区共享标注）"
                 } else {
                     "已关闭"
                 },
@@ -271,10 +271,10 @@ private fun SponsorBlockCategoryDialog(
                         SettingListItem(
                             title = category.displayName,
                             supportText =
-                                if (category == SponsorBlockCategory.POI_HIGHLIGHT) {
-                                    "仅显示进度条标记，不自动跳过"
-                                } else {
+                                if (category.skipSupported) {
                                     ""
+                                } else {
+                                    "仅显示进度条标记，不自动跳过"
                                 },
                             // 与外部设置页开关同一形态（tv-material3 Switch）；
                             // onCheckedChange 传 null 让开关本身不可聚焦，焦点由整行承担。

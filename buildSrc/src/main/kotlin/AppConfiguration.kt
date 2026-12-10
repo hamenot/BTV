@@ -15,8 +15,8 @@ object AppConfiguration {
     const val targetSdk = 36
 
     /** 对外展示的版本名。 */
-    const val versionName = "0.2beta1"
+    const val versionName = "0.2beta2"
 
     /** 内部版本号。 */
-    const val versionCode = 4
+    const val versionCode = 5
 }

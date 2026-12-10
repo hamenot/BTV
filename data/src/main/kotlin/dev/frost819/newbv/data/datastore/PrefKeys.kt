@@ -54,7 +54,7 @@ internal object PrefKeys {
     // ===== 播放器 - 直播 =====
     val defaultLiveQuality = intPreferencesKey("dlq")
 
-    // ===== 播放器 - 空降助手（SponsorBlock，片段数据来自 bsbsb.top 社区） =====
+    // ===== 播放器 - 空降助手（SponsorBlock，片段数据来自社区共享标注） =====
 
     /** 空降助手总开关。 */
     val sponsorBlockEnabled = booleanPreferencesKey("sponsor_block_enabled")

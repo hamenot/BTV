@@ -143,7 +143,8 @@ cp local.properties.template local.properties
 | [aaa1115910/bv](https://github.com/aaa1115910/bv) | 本项目最上游仓库 |
 | [cat3399/blbl](https://github.com/cat3399/blbl) | 部分实现（弹幕分段加载等）参考 / 移植自该项目 |
 | [KwaiAppTeam/AkDanmaku](https://github.com/KwaiAppTeam/AkDanmaku) | 弹幕渲染引擎（快手开源，MIT；经 [Frost819 fork](https://github.com/Frost819/AkDanmaku) 1.0.4 收编进 `danmaku-engine/`） |
-| [hanydd/BilibiliSponsorBlock](https://github.com/hanydd/BilibiliSponsorBlock) | 小电视空降助手（空降片段数据与跳过逻辑） |
+| [hanydd/BilibiliSponsorBlock](https://github.com/hanydd/BilibiliSponsorBlock) | 小电视空降助手（空降片段数据与跳过逻辑的原始实现） |
+| [BilibiliSponsorBlock/plugin](https://github.com/BilibiliSponsorBlock/plugin) | 空降助手社区续作，当前片段数据的来源 |
 
 ---
 

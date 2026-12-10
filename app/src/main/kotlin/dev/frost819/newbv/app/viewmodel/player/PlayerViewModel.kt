@@ -203,7 +203,7 @@ class PlayerViewModel
         private var onlineWatchJob: Job? = null
         private var sponsorSegmentsJob: Job? = null
 
-        /** 空降片段（SponsorBlock，数据来自 bsbsb.top 社区），随 cid 变化重新拉取。 */
+        /** 空降片段（SponsorBlock，数据来自社区共享标注），随 cid 变化重新拉取。 */
         private val _sponsorSegments = MutableStateFlow<List<SponsorBlockSegment>>(emptyList())
 
         /** 空降片段状态，供进度条标记渲染（UI 层按偏好过滤类别）。 */
@@ -505,15 +505,23 @@ class PlayerViewModel
                             if (bvid.isEmpty()) return@collectLatest
 
                             val segments =
-                                runCatching { SponsorBlockApi.getSegments(bvid) }
-                                    .onFailure { logger.warn { "SponsorBlock fetch failed: $it" } }
-                                    .getOrElse { return@collectLatest }
+                                try {
+                                    SponsorBlockApi.getSegments(bvid, cid)
+                                } catch (e: CancellationException) {
+                                    // 切集/退出导致的取消不是节点故障，原样抛出让协程正常结束。
+                                    throw e
+                                } catch (e: Exception) {
+                                    // 全部节点都不可用：静默降级，绝不影响播放。
+                                    logger.warn { "SponsorBlock fetch failed: $e" }
+                                    return@collectLatest
+                                }
 
                             val cidStr = cid.toString()
                             val parsed =
                                 segments
                                     .asSequence()
-                                    // cid 匹配当前分 P；"0"/空视为整支视频通用片段
+                                    // 服务端已按 cid 过滤，这里再过滤一次兜底：各镜像实现不统一，
+                                    // 且 "0"/空表示整支视频通用片段。
                                     .filter { it.cid == cidStr || it.cid.isBlank() || it.cid == "0" }
                                     .mapNotNull { it.toSegment() }
                                     .distinctBy { it.uuid }
