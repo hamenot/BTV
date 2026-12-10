@@ -1,24 +1,19 @@
 # BTV
 
-<p align="center">    
-  <img src="icon.svg" alt="BTV logo" width="96" />    
+<p align="center">      
+  <img src="icon.svg" alt="BTV logo" width="96" />      
 </p>
 
-<p align="center">    
-  <b>哔哩哔哩（B 站）第三方 Android TV 客户端</b>    
+<p align="center">      
+  **哔哩哔哩（B 站）第三方 Android TV 客户端**      
 </p>
 
-<p align="center">    
-  <a href="./LICENSE">MIT License</a> ·    
-  <a href="./CHANGELOG.md">修改日志</a> ·    
-  <a href="./docs/PRD.md">PRD</a> ·    
-  <a href="./AGENTS.md">开发规范</a>    
+<p align="center">      
+  [MIT License](./LICENSE) ·      
+  [修改日志](./CHANGELOG.md) ·      
+  [PRD](./docs/PRD.md) ·      
+  [开发规范](./AGENTS.md)      
 </p>
-
----
-
-> **English**  
-> BTV is a third-party **Bilibili (B站) Android TV client**, rebuilt on the architecture of [BV](https://github.com/aaa1115910/bv). It replaces BV's multi-Activity shell with a single-Activity + Jetpack Compose (Navigation) architecture, swaps Koin for Hilt, keeps the Media3 player (VOD + Live), and adds live streaming, comments, touch + D-pad input, theme switching and a local-first crash/diagnostics system. See the Chinese section for details.
 
 ---
 
@@ -31,9 +26,8 @@ BTV 是基于 [BV](https://github.com/aaa1115910/bv) 重构的哔哩哔哩第三
 - 架构：多 Activity → 单 Activity + Navigation-Compose，根治焦点与状态重建问题
 - 依赖注入：Koin → Hilt
 - 播放器：Media3，兼容 VOD + Live（不接入 VLC）
-- 移除：所有代理功能、Firebase Crashlytics
 - 新增：完整直播、评论、触屏 + 遥控器双模、黑夜 / 白天主题、本地诊断日志
-- 作者的话：全程AI许愿式编程，动效和性能优化尽力了。电影的会员档画质（1080P+ / 4K）缺失，采集不到。求大手子优化
+- 作者的话：全程AI许愿式编程，动效和性能优化尽力了。部分影视区的会员档画质（1080P+ / 4K）缺失，采集不到，可能是撞风控，将就着用吧。不知道有没有大手子可以稳定修复
 
 ---
 
@@ -41,7 +35,7 @@ BTV 是基于 [BV](https://github.com/aaa1115910/bv) 重构的哔哩哔哩第三
 
 - **首页**：推荐、热门、动态。
 - **搜索**：关键字搜索与结果浏览。
-- **详情页**：视频 / 影视（PGC）详情，影视含首页横幅（Banner）。
+- **详情页**：视频 / 影视（PGC）详情，影视含首页横幅（Banner），快捷筛选栏。
 - **播放器**：点播（VOD），Animeko TV 风格控制条与弹窗；弹幕、字幕、选集、画质 / 线路切换。
 - **互动视频**：支持 Stein Gate 分支选择播放。
 - **付费 / 版权拦截**：按官方口径拦截付费与版权受限视频。
@@ -56,17 +50,18 @@ BTV 是基于 [BV](https://github.com/aaa1115910/bv) 重构的哔哩哔哩第三
 
 ## 界面预览
 
-> 截图文件位于 [`docs/`](./docs/)（938×526），点击图片可查看原图。
+> 截图文件位于 [`docs/`](./docs/)，点击图片可查看原图。
 
-| 界面 | 预览 |
-| --- | :---: |
-| **主页**（推荐 / 热门 / 动态） | [![主页](./docs/主页.png)](./docs/主页.png) |
-| **影视界面与横幅** | [![影视界面与横幅](./docs/影视界面与横幅.png)](./docs/影视界面与横幅.png) |
-| **影视视频详情页** | [![影视视频详情页](./docs/影视视频详情页.png)](./docs/影视视频详情页.png) |
-| **播放界面与控件** | [![播放界面与控件](./docs/播放界面与控件.png)](./docs/播放界面与控件.png) |
-| **直播播放界面** | [![直播播放界面](./docs/直播播放界面.png)](./docs/直播播放界面.png) |
-| **互动视频支持** | [![互动视频支持](./docs/互动视频支持.png)](./docs/互动视频支持.png) |
-| **单片付费视频拦截** | [![单片付费视频拦截](./docs/单片付费视频拦截.png)](./docs/单片付费视频拦截.png) |
+| 界面                   |                预览                |
+| -------------------- | :------------------------------: |
+| **主页**（推荐 / 热门 / 动态） |       ![主页](./docs/主页.png)       |
+| **影视区索引**            |     ![影视区索引](./docs/影视区索引.png)     |
+| **影视界面与横幅**          |  ![影视界面与横幅](./docs/影视界面与横幅.png)  |
+| **影视视频详情页**          |  ![影视视频详情页](./docs/影视视频详情页.png)  |
+| **播放界面与控件**          |  ![播放界面与控件](./docs/播放界面与控件.png)  |
+| **直播播放界面**           |   ![直播播放界面](./docs/直播播放界面.png)   |
+| **互动视频支持**           |   ![互动视频支持](./docs/互动视频支持.png)   |
+| **单片付费视频拦截**         | ![单片付费视频拦截](./docs/单片付费视频拦截.png) |
 
 ---
 
@@ -137,14 +132,14 @@ cp local.properties.template local.properties
 
 本项目的实现建立在以下项目之上，在此致谢：
 
-| 项目 | 说明 |
-| --- | --- |
-| [Frost819/newBV](https://github.com/Frost819/newBV) | 本项目源自 newBV —— BV 的重构 |
-| [aaa1115910/bv](https://github.com/aaa1115910/bv) | 本项目最上游仓库 |
-| [cat3399/blbl](https://github.com/cat3399/blbl) | 部分实现（弹幕分段加载等）参考 / 移植自该项目 |
-| [KwaiAppTeam/AkDanmaku](https://github.com/KwaiAppTeam/AkDanmaku) | 弹幕渲染引擎（快手开源，MIT；经 [Frost819 fork](https://github.com/Frost819/AkDanmaku) 1.0.4 收编进 `danmaku-engine/`） |
-| [hanydd/BilibiliSponsorBlock](https://github.com/hanydd/BilibiliSponsorBlock) | 小电视空降助手（空降片段数据与跳过逻辑的原始实现） |
-| [BilibiliSponsorBlock/plugin](https://github.com/BilibiliSponsorBlock/plugin) | 空降助手社区续作，当前片段数据的来源 |
+| 项目                                                                            | 说明                                                                                                    |
+| ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| [Frost819/newBV](https://github.com/Frost819/newBV)                           | 本项目源自 newBV —— BV 的重构                                                                                 |
+| [aaa1115910/bv](https://github.com/aaa1115910/bv)                             | 本项目最上游仓库                                                                                              |
+| [cat3399/blbl](https://github.com/cat3399/blbl)                               | 部分实现（弹幕分段加载等）参考 / 移植自该项目                                                                              |
+| [KwaiAppTeam/AkDanmaku](https://github.com/KwaiAppTeam/AkDanmaku)             | 弹幕渲染引擎（快手开源，MIT；经 [Frost819 fork](https://github.com/Frost819/AkDanmaku) 1.0.4 收编进 `danmaku-engine/`） |
+| [hanydd/BilibiliSponsorBlock](https://github.com/hanydd/BilibiliSponsorBlock) | 小电视空降助手（空降片段数据与跳过逻辑的原始实现）                                                                             |
+| [BilibiliSponsorBlock/plugin](https://github.com/BilibiliSponsorBlock/plugin) | 空降助手社区续作，当前片段数据的来源                                                                                    |
 
 ---
 
